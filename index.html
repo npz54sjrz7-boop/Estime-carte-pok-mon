@@ -45,6 +45,11 @@ a{color:var(--acc)}
 .links{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
 .links a{display:flex;justify-content:space-between;align-items:center;min-height:54px;padding:10px 16px;border-radius:12px;background:var(--soft);color:var(--ink);font-weight:600;text-decoration:none}
 .links a::after{content:"";width:8px;height:8px;border:solid var(--acc);border-width:2.5px 2.5px 0 0;transform:rotate(45deg)}
+.lotrow{display:grid;grid-template-columns:1fr 74px 112px auto;gap:10px;align-items:end;padding:12px 0;border-bottom:1px solid var(--line)}
+.lotrow>div:first-child{align-self:center;min-width:0;overflow-wrap:anywhere}.lotrow p{margin:0}
+.offers{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:16px}
+.offers div{background:var(--soft);border-radius:12px;padding:12px 14px;font-variant-numeric:tabular-nums}.offers div:first-child{background:var(--navy);color:#fff}
+.offers span{display:block;font-size:.86rem}.offers strong{font-size:1.3rem;line-height:1.3}.offers div:first-child strong{color:var(--sun)}
 .scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:.9rem;font-variant-numeric:tabular-nums}
 th,td{text-align:left;padding:9px 12px 9px 0;border-bottom:1px solid var(--line)}
 .bar{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
@@ -54,7 +59,7 @@ dialog{border:0;border-radius:20px;padding:24px;max-width:420px;width:calc(100% 
 dialog img{display:block;width:220px;margin:14px auto;background:#fff;padding:10px;border-radius:12px;image-rendering:pixelated}
 dialog ol{padding-left:20px}
 body.drop::after{content:"Dépose la photo de la carte";position:fixed;inset:14px;display:grid;place-items:center;border:3px dashed var(--sun);border-radius:20px;background:#101a33e6;color:#fff;font-size:1.4rem;font-weight:700}
-@media(max-width:680px){#search{grid-template-columns:1fr 1fr}#search>div:first-child,#search>div:last-child{grid-column:1/-1}#search button{width:100%}
+@media(max-width:680px){.offers{grid-template-columns:1fr 1fr}.lotrow{grid-template-columns:74px 1fr auto}.lotrow>div:first-child{grid-column:1/-1}#search{grid-template-columns:1fr 1fr}#search>div:first-child,#search>div:last-child{grid-column:1/-1}#search button{width:100%}
 #cardbox{flex-direction:column}#cardbox>img{width:min(62%,230px);align-self:center}#cardinfo{width:100%}.row{grid-template-columns:1fr 1fr}#results{grid-template-columns:repeat(auto-fill,minmax(104px,1fr));max-height:70vh}section{padding:16px}}
 </style>
 <meta name="theme-color" content="#101a33">
@@ -94,7 +99,7 @@ body.drop::after{content:"Dépose la photo de la carte";position:fixed;inset:14p
 
 <section class="price"><h2>Estimation</h2>
 <div id="big" aria-live="polite"></div><p id="range"></p><p id="conf"></p>
-<div class="bar"><button id="save" class="main">Enregistrer dans l'historique</button></div>
+<div class="bar"><button id="addlot" class="main" type="button">Ajouter au lot</button><button id="save" type="button">Enregistrer dans l'historique</button></div><p id="lotmsg" role="status"></p>
 <details><summary>Réglages du calcul</summary>
 <p class="mut">La cote de départ vaut pour une carte Near Mint. Pour un autre état, elle est multipliée par le coefficient ci-dessous. Ce sont des hypothèses, à ajuster si elles te semblent fausses.</p>
 <div class="row" id="settings"></div><div class="bar"><button id="reset">Rétablir les réglages</button></div></details>
@@ -103,6 +108,10 @@ body.drop::after{content:"Dépose la photo de la carte";position:fixed;inset:14p
 <section><h2>Voir les prix du moment</h2>
 <p class="mut">Chaque bouton ouvre la page de cette carte avec tes choix : langue, état, version et édition quand le site le permet. Sur Cardmarket, l'état est un minimum : les cartes en meilleur état s'affichent aussi.</p>
 <div class="links" id="sources"></div></section></div>
+
+<section id="lotbox"><h2>Mon lot</h2><p id="lotempty" class="mut">Estime une carte, puis appuie sur « Ajouter au lot ». Le total et les prix à proposer s'affichent ici.</p>
+<div id="lotrows"></div><p id="lotwarn" class="mut"></p><div id="offers" class="offers" aria-live="polite"></div>
+<div class="bar" id="lotbar"><button id="lotcopy" type="button">Copier le récapitulatif</button><button id="lotclear" type="button">Vider le lot</button></div></section>
 
 <section><h2>Historique</h2><div class="scroll"><table id="hist"></table></div>
 <div class="bar"><button id="csv">Exporter en CSV</button></div></section>
@@ -323,7 +332,7 @@ async function pick(id,lang,first){
     (async()=>{if(location.protocol==='file:')return;try{fixed=await cmProduct(c)}catch{failed=true}})(),
     (async()=>{try{const x=await fetch('https://api.frankfurter.dev/v1/latest?base=USD&symbols=EUR');if(x.ok)rate=(await x.json()).rates.EUR}catch{}})()]);
   if(me!==req)return;
-  card=c;if(fixed)card.pricing={...card.pricing,cardmarket:fixed.data};card.cmSure=!!fixed?.sure;card.cmFailed=failed;card.rate=rate;card.crew=crew;$('force').checked=false;card.lang=lang;$('msg').textContent='';$('results').replaceChildren();$('work').hidden=false;
+  card=c;if(fixed)card.pricing={...card.pricing,cardmarket:fixed.data};card.cmSure=!!fixed?.sure;card.cmFailed=failed;card.rate=rate;card.crew=crew;$('force').checked=false;card.lang=lang;$('msg').textContent=$('lotmsg').textContent='';$('results').replaceChildren();$('work').hidden=false;
   $('cimg').hidden=false;$('cimg').alt=c.name;$('cimg').removeAttribute('src');showImg($('cimg'),c,true,()=>$('cimg').hidden=true);
   $('cname').textContent=c.name;$('cset').textContent=`${c.set.name}, n° ${number()}, ${c.rarity||''}`;
   const v=c.variants||{};$('variant').replaceChildren(new Option('Normale','normal'),new Option('Holo','holo'),new Option('Reverse','rev'),new Option('Avec tampon (stamp)','stamp'));
@@ -403,8 +412,42 @@ function renderHist(){
     return row('td',[new Date(h.date).toLocaleDateString('fr-FR'),h.carte,h.etat,eur(h.mid),`${eur(h.lo)} à ${eur(h.hi)}`,h.conf,td])}));
 }
 $('save').onclick=()=>{
-  hist.unshift({date:new Date().toISOString(),carte:[card.name,card.set.name,number(),card.lang.toUpperCase(),$('variant').selectedOptions[0].text,$('variant').value==='stamp'?$('stamp').value.trim():'',isFirst()?'édition 1':'',$('extra').value.trim()].filter(Boolean).join(', '),etat:$('cond').value,lo:last.lo,mid:last.mid,hi:last.hi,conf:last.conf});
+  hist.unshift({date:new Date().toISOString(),carte:describe(),etat:$('cond').value,lo:last.lo,mid:last.mid,hi:last.hi,conf:last.conf});
   if(!store('pk-hist',hist))alert('Ton navigateur bloque l\'enregistrement. Exporte l\'historique en CSV avant de fermer.');renderHist();
+};
+// --- Lot : cartes ajoutées, total et prix à proposer ---
+let lot=load('pk-lot',[]);if(!Array.isArray(lot))lot=[];
+const DECOTES=[30,50,70],cents=x=>Math.round(x*100)/100;
+const lotTotal=l=>cents(l.reduce((t,x)=>t+(x.prix>0?x.prix*x.nb:0),0));
+const keepLot=(msg='')=>{$('lotmsg').textContent=store('pk-lot',lot)?msg:'Ton navigateur bloque l\'enregistrement : le lot sera perdu en fermant la page.'};
+const describe=()=>[card.name,card.set.name,number(),card.lang.toUpperCase(),$('variant').selectedOptions[0].text,$('variant').value==='stamp'?$('stamp').value.trim():'',isFirst()?'édition 1':'',$('extra').value.trim()].filter(Boolean).join(', ');
+function lotSum(){
+  const n=lot.reduce((t,x)=>t+x.nb,0),none=lot.filter(x=>!(x.prix>0)).reduce((t,x)=>t+x.nb,0),low=lot.filter(x=>x.prix>0&&x.conf==='faible').reduce((t,x)=>t+x.nb,0),t=lotTotal(lot);
+  $('lotempty').hidden=!!lot.length;$('lotbar').hidden=$('offers').hidden=!lot.length;
+  $('lotwarn').textContent=[none?`${none} carte${none>1?'s':''} sans prix, non comptée${none>1?'s':''} : saisis un prix.`:'',low?`${low} carte${low>1?'s':''} avec une estimation de fiabilité faible : vérifie avant de proposer.`:''].filter(Boolean).join(' ');
+  const box=(a,b)=>{const d=el('div');d.append(el('span',a),el('strong',eur(b)));return d};
+  $('offers').replaceChildren(box(`Total (${n} carte${n>1?'s':''})`,t),...DECOTES.map(d=>box(`Décote ${d} %`,cents(t*(100-d)/100))));
+}
+function renderLot(){
+  $('lotrows').replaceChildren(...lot.map((x,i)=>{
+    const d=el('div',null,{className:'lotrow'}),info=el('div'),field=(txt,node)=>{const w=el('div'),l=el('label',txt);node.id=txt[0]+'lot'+i;l.htmlFor=node.id;w.append(l,node);return w};
+    info.append(el('p',x.carte),el('p',`État ${x.etat}`+(x.conf?`, fiabilité ${x.conf}`:x.prix>0?', prix saisi par toi':', pas de cote'),{className:'mut'}));
+    const nb=el('input',null,{type:'number',min:1,step:1,value:x.nb}),pr=el('input',null,{inputMode:'decimal',value:x.prix>0?x.prix.toFixed(2).replace('.',','):'',placeholder:'0,00',autocomplete:'off'}),del=el('button','Retirer',{type:'button'});
+    nb.oninput=()=>{const v=Math.floor(+nb.value);if(v>=1){x.nb=v;keepLot();lotSum()}};nb.onblur=()=>nb.value=x.nb;
+    pr.oninput=()=>{const v=parseFloat(pr.value.replace(/[\s€]/g,'').replace(',','.'));x.prix=v>0?cents(v):0;x.conf='';info.lastChild.textContent=`État ${x.etat}`+(x.prix?', prix saisi par toi':', pas de prix');keepLot();lotSum()};
+    del.setAttribute('aria-label','Retirer '+x.carte);del.onclick=()=>{lot.splice(i,1);keepLot();renderLot()};
+    d.append(info,field('Nombre',nb),field('Prix (€)',pr),del);return d}));
+  lotSum();
+}
+$('addlot').onclick=()=>{
+  const carte=describe(),etat=$('cond').value,prix=last?cents(last.mid):0,conf=last?.conf||'',same=lot.find(x=>x.carte===carte&&x.etat===etat&&x.prix===prix&&x.conf===conf);
+  if(same)same.nb++;else lot.push({carte,etat,prix,conf,nb:1});
+  const n=lot.reduce((t,x)=>t+x.nb,0);keepLot((prix?'Ajoutée au lot':'Ajoutée au lot sans prix : saisis-le dans « Mon lot »')+` (${n} carte${n>1?'s':''}, total ${eur(lotTotal(lot))}).`);renderLot();
+};
+$('lotclear').onclick=()=>{if(confirm('Vider tout le lot ?')){lot=[];keepLot();renderLot()}};
+$('lotcopy').onclick=async()=>{
+  const t=lotTotal(lot),b=$('lotcopy'),txt=lot.map(x=>`${x.nb} x ${x.carte} (${x.etat}) : ${x.prix>0?eur(cents(x.prix*x.nb)):'sans prix'}`).join('\n')+`\n\nTotal : ${eur(t)}\n`+DECOTES.map(d=>`Décote ${d} % : ${eur(cents(t*(100-d)/100))}`).join('\n');
+  try{await navigator.clipboard.writeText(txt);b.textContent='Copié'}catch{b.textContent='Copie impossible'}setTimeout(()=>b.textContent='Copier le récapitulatif',2000);
 };
 $('csv').onclick=()=>{
   const q=x=>'"'+String(x).replace(/^[=+@-]/,"'$&").replace(/"/g,'""')+'"',n=x=>x.toFixed(2).replace('.',',');
@@ -501,5 +544,5 @@ document.addEventListener('click',async e=>{
 });
 if(web)setTimeout(()=>index('fr').catch(()=>{}),300);
 if(location.protocol==='file:'){$('linkmsg').textContent='Ouvre l\'estimateur avec l\'application : ici, la cote française est absente et Cardmarket peut bloquer les liens.';$('linkmsg').className='bad'}
-settings();renderHist();index('fr').catch(()=>{});
+settings();renderHist();renderLot();index('fr').catch(()=>{});
 </script></body></html>
