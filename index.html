@@ -647,7 +647,7 @@ function identify(ix,lines){
   const skip=/evolution|volution de|evolves|placez|put .* on/i,L=lines.filter(l=>!skip.test(l.texte)).map(l=>flat(l.texte.replace(/[☆★]/g,'star'))).filter(x=>x.length>1);
   const all=lines.map(l=>l.texte).join('\n'),nums=[...all.matchAll(/([A-Z]{0,4}\d{1,3}[a-z]?)\s?\/\s?([A-Z]{0,4}\d{2,3})(?!\d)/g)].map(m=>[normNum(m[1]),normNum(m[2])]);
   const promo=[...all.matchAll(/\b((?:SWSH|SM|XY|BW|HGSS|DP)\s?\d{2,3})\b/g)].map(m=>normNum(m[1].replace(/\s/,'')));
-  const memo=new Map(),joined=flat(all),mark=x=>x.name.some(w=>/^(gx|ex|vmax|vstar)$/.test(w)&&joined.includes('pokemon'+w));
+  const memo=new Map(),joined=flat(all),mark=x=>x.name.some(w=>/^(gx|ex|vmax|vstar)$/.test(w)&&joined.includes('pokemon'+w))?2:x.name.some(w=>/^(gx|ex|vmax|vstar)$/.test(w)&&(L.includes(w)||L.includes(flat(x.name.join('')))))?3:0; // « GX » bien lu, à part ou collé au nom
   // Les symboles (étoile, GX, ex…) sont souvent mal lus : on compare aussi le nom sans eux
   const nameScore=x=>{const b=x.name.filter((w,i)=>!i||!/^(star|gx|ex|v|vmax|vstar|g|gl|lv|x)$/.test(w)).join('');return Math.max(score1(flat(x.name.join(''))),b.length<x.name.join('').length?score1(b)*.9:0)};
   const score1=n=>{if(n.length<2)return 0;if(memo.has(n))return memo.get(n);let b=0;
@@ -657,7 +657,7 @@ function identify(ix,lines){
   for(const x of ix.cards){
     const off=normNum(String(x.off??'')),full=nums.some(([a,t])=>a===x.num&&t===off)||promo.includes(x.num),half=!full&&nums.some(([a])=>a===x.num);
     const s=nameScore(x);
-    if(full||s>=.7)out.push({...x,s:s*10+(full?12:half?2:0)+(mark(x)?2:0)+(s>=.7?Math.min(x.name.join('').length,20)*.05:0),name1:s,full});
+    if(full||s>=.7)out.push({...x,s:s*10+(full?12:half?2:0)+mark(x)+(s>=.7?Math.min(x.name.join('').length,20)*.05:0),name1:s,full});
   }
   out.sort((a,b)=>b.s-a.s);
   const best=out[0];if(!best)return {list:[],sure:false};
