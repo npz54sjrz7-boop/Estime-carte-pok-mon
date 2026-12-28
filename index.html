@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="fr" data-web="1">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Estimateur Pokémon</title>
+<style>
+:root{--bg:#eef1f7;--card:#fff;--field:#f5f7fb;--ink:#131c33;--mut:#5a657d;--line:#d9dfeb;--acc:#2450b8;--on:#fff;--soft:#e5ecfb;--bad:#a63030;--navy:#101a33;--sun:#ffcf3f;--sh:0 1px 2px #131c3312,0 8px 24px #131c330f}
+@media(prefers-color-scheme:dark){:root{--bg:#0b1122;--card:#141d35;--field:#0f172b;--ink:#eaeefb;--mut:#9ba7c4;--line:#29355a;--acc:#8db0ff;--on:#0b1122;--soft:#1f2c50;--bad:#ff9f9f;--navy:#1a2750;--sh:none}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 ui-rounded,"SF Pro Rounded",system-ui,sans-serif;-webkit-text-size-adjust:100%}
+header{background:#101a33;color:#fff;padding:calc(18px + env(safe-area-inset-top)) max(16px,calc(50vw - 504px)) 74px;display:flex;align-items:center;gap:12px}
+header img{width:44px;height:44px;border-radius:11px}
+h1{font-size:1.35rem;line-height:1.2;margin:0;flex:1}h2{font-size:1.1rem;margin:0 0 14px}
+header button{background:#ffffff1c;border-color:#ffffff38;color:#fff;white-space:nowrap}
+main{max-width:1040px;margin:-54px auto 0;padding:0 16px calc(48px + env(safe-area-inset-bottom))}
+section{background:var(--card);border-radius:18px;padding:20px;margin-bottom:16px;box-shadow:var(--sh)}
+label{display:block;font-weight:600;font-size:.86rem;margin-bottom:5px}
+input,select,button{font:inherit;color:inherit;background:var(--field);border:1px solid var(--line);border-radius:11px;padding:10px 13px;width:100%;min-height:46px}
+select{appearance:none;padding-right:34px;background:var(--field) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%237b88a8' stroke-width='2'%3E%3Cpath d='M1 1l5 5 5-5'/%3E%3C/svg%3E") no-repeat right 13px center}
+button{cursor:pointer;width:auto;font-weight:600}button:disabled{opacity:.45;cursor:default}
+button.main{background:var(--acc);color:var(--on);border-color:var(--acc)}
+#scan{background:var(--sun);border-color:var(--sun);color:#1b1500;display:inline-flex;align-items:center;justify-content:center;gap:9px;width:100%;font-size:1.05rem;min-height:54px;margin-bottom:14px}
+#scan svg{width:24px;height:24px}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+#search{display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:12px;align-items:end}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;align-items:end}
+.mut{color:var(--mut);font-size:.88rem}.bad{color:var(--bad)}
+#linkmsg{margin:0}#linkmsg:not(:empty){background:var(--card);border-radius:12px;padding:10px 14px;margin-bottom:12px;box-shadow:var(--sh)}
+#results{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:12px;max-height:540px;overflow:auto;padding:3px}
+#results:empty{display:none}
+#results button{padding:8px;text-align:left;font-size:.82rem;font-weight:400;width:100%;line-height:1.35;overflow-wrap:anywhere;border-radius:13px;align-self:start}
+#results button:hover{border-color:var(--acc)}
+#results img,.noimg{width:100%;aspect-ratio:.717;border-radius:7px;margin-bottom:6px;object-fit:cover;display:block}
+.noimg{display:grid;place-items:center;background:var(--soft);color:var(--mut)}
+#cardbox{display:flex;gap:24px}#cardbox>img{width:230px;align-self:flex-start;border-radius:12px;box-shadow:0 10px 28px #0b112240}#cardinfo{flex:1;min-width:0}
+#cname{font-size:1.45rem;line-height:1.2}
+#cm{overflow-wrap:anywhere}
+a{color:var(--acc)}
+#forcebox{font-weight:400}#force{width:auto;min-height:0}
+.price{background:var(--navy);color:#fff}
+.price .mut{color:#b9c4e2}
+#big{font-size:clamp(2.2rem,9vw,3.4rem);font-weight:700;line-height:1.05;color:var(--sun);font-variant-numeric:tabular-nums}
+.price button,.price input{background:#ffffff1c;border-color:#ffffff38;color:#fff}
+.links{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.links a{display:flex;justify-content:space-between;align-items:center;min-height:54px;padding:10px 16px;border-radius:12px;background:var(--soft);color:var(--ink);font-weight:600;text-decoration:none}
+.links a::after{content:"";width:8px;height:8px;border:solid var(--acc);border-width:2.5px 2.5px 0 0;transform:rotate(45deg)}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:.9rem;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:9px 12px 9px 0;border-bottom:1px solid var(--line)}
+.bar{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+[hidden]{display:none!important}
+details{margin-top:16px}summary{cursor:pointer;font-weight:600}
+dialog{border:0;border-radius:20px;padding:24px;max-width:420px;width:calc(100% - 32px);background:var(--card);color:var(--ink)}dialog::backdrop{background:#0b1122b0}
+dialog img{display:block;width:220px;margin:14px auto;background:#fff;padding:10px;border-radius:12px;image-rendering:pixelated}
+dialog ol{padding-left:20px}
+body.drop::after{content:"Dépose la photo de la carte";position:fixed;inset:14px;display:grid;place-items:center;border:3px dashed var(--sun);border-radius:20px;background:#101a33e6;color:#fff;font-size:1.4rem;font-weight:700}
+@media(max-width:680px){#search{grid-template-columns:1fr 1fr}#search>div:first-child,#search>div:last-child{grid-column:1/-1}#search button{width:100%}
+#cardbox{flex-direction:column}#cardbox>img{width:min(62%,230px);align-self:center}#cardinfo{width:100%}.row{grid-template-columns:1fr 1fr}#results{grid-template-columns:repeat(auto-fill,minmax(104px,1fr));max-height:70vh}section{padding:16px}}
+</style>
+<meta name="theme-color" content="#101a33">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Estimateur"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="icon" href="/icone.png"><link rel="apple-touch-icon" href="/icone.png"><link rel="manifest" href="/manifest.json" crossorigin="use-credentials">
+</head>
+<body>
+<header><img src="/icone.png" alt=""><h1>Estimateur Pokémon</h1><button id="phone" type="button" hidden>Sur mon téléphone</button></header>
+<main>
+<p id="linkmsg" class="mut" role="status"></p>
+
+<section>
+<input id="photo" type="file" accept="image/*" hidden>
+<button id="scan" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><rect x="8" y="7" width="8" height="10" rx="1"/></svg><span>Scanner une carte</span></button>
+<form id="search" class="row">
+<div><label for="q">Nom, série ou numéro</label><input id="q" autocomplete="off" spellcheck="false" placeholder="Dracaufeu 4/102"></div>
+<div><label for="num">Numéro (facultatif)</label><input id="num" placeholder="4 ou 4/102"></div>
+<div><label for="lang">Langue de ta carte</label><select id="lang"><option value="fr">Français</option><option value="en">Anglais</option></select></div>
+<div><button class="main">Chercher</button></div>
+</form>
+<p id="msg" class="mut" role="status"></p><div id="results"></div></section>
+
+<div id="work" hidden>
+<section><h2>Ta carte</h2><div id="cardbox"><img id="cimg" alt=""><div id="cardinfo">
+<p style="margin-top:0"><strong id="cname"></strong><br><span id="cset" class="mut"></span></p>
+<div class="row">
+<div><label for="cond">État</label><select id="cond"></select></div>
+<div><label for="variant">Version</label><select id="variant"></select></div>
+<div id="stampbox"><label for="stamp">Marque du tampon</label><input id="stamp" list="stamps" placeholder="Prerelease, Staff…"><datalist id="stamps"></datalist></div>
+<div id="edbox"><label for="edition">Édition</label><select id="edition"><option value="unl">Illimitée</option><option value="first">Édition 1</option></select></div>
+<div id="multbox"><label for="mult">Multiplicateur édition 1</label><input id="mult" type="number" min="1" step="0.1"></div>
+<div><label for="extra">Détail (facultatif)</label><input id="extra" placeholder="signée, erreur…"></div>
+</div>
+<p id="edmsg" class="mut" role="status"></p><p id="varmsg" class="mut" role="status"></p><p id="cm"></p><p id="warn" class="bad" role="status"></p><label id="forcebox" hidden><input type="checkbox" id="force" style="width:auto"> Utiliser quand même ce prix Cardmarket</label>
+</div></div></section>
+
+<section class="price"><h2>Estimation</h2>
+<div id="big" aria-live="polite"></div><p id="range"></p><p id="conf"></p>
+<div class="bar"><button id="save" class="main">Enregistrer dans l'historique</button></div>
+<details><summary>Réglages du calcul</summary>
+<p class="mut">La cote de départ vaut pour une carte Near Mint. Pour un autre état, elle est multipliée par le coefficient ci-dessous. Ce sont des hypothèses, à ajuster si elles te semblent fausses.</p>
+<div class="row" id="settings"></div><div class="bar"><button id="reset">Rétablir les réglages</button></div></details>
+</section>
+
+<section><h2>Voir les prix du moment</h2>
+<p class="mut">Chaque bouton ouvre la page de cette carte avec tes choix : langue, état, version et édition quand le site le permet. Sur Cardmarket, l'état est un minimum : les cartes en meilleur état s'affichent aussi.</p>
+<div class="links" id="sources"></div></section></div>
+
+<section><h2>Historique</h2><div class="scroll"><table id="hist"></table></div>
+<div class="bar"><button id="csv">Exporter en CSV</button></div></section>
+<p class="mut">Cote française : TCG Crew, tcgcrew.com. Fiches et prix Cardmarket : catalogue public Cardmarket. Prix TCGplayer fournis par TCGdex, images par TCGdex, pokemontcg.io et Scrydex (parfois dans une autre langue), taux de change par Frankfurter. Estimation indicative, pour cartes non gradées.</p>
+</main>
+<dialog id="teldlg"><h2>Sur ton téléphone</h2><div id="telbody"></div><div class="bar"><button id="telon" class="main" type="button">Activer</button><button id="teloff" type="button">Désactiver l'accès</button><button id="telclose" type="button">Fermer</button></div></dialog>
+<script>
+/*ENGINE*/
+const DEFAULTS={c:{NM:1,EX:.8,GD:.6,LP:.45,PL:.3,PO:.2}};
+function quantile(a,p){const s=[...a].sort((x,y)=>x-y),i=(s.length-1)*p,l=Math.floor(i);return s[l]+(s[Math.ceil(i)]-s[l])*(i-l)}
+// Fiche Cardmarket douteuse : partagée avec une autre carte, ou écart de plus de 3 avec le prix américain
+function suspect(cm,us,shared){
+  if(!cm.length)return '';
+  const m=quantile(cm,.5);
+  if(us){const g=Math.max(m/us,us/m);return Math.max(m,us)>5&&g>3?`prix ${Math.round(g)} fois plus ${m<us?'bas':'élevé'} que sur le marché américain`:''}
+  return shared?'même fiche qu\'une autre carte de la série':'';
+}
+// Part de la cote française si elle existe, sinon de la moyenne Cardmarket
+function estimate({cm,crew=null,mult=1,cond,cfg}){
+  const k=cfg.c[cond]*mult;let mid,lo,hi,why;
+  if(crew){mid=crew.eur*k;lo=mid*.9;hi=mid*1.1;why=crew.fr?'premier prix demandé pour une carte française Near Mint sur Cardmarket':'cote Cardmarket qui n\'est pas propre au français'}
+  else if(cm.length){mid=quantile(cm,.5)*k;lo=Math.min(mid*.9,Math.min(...cm)*k);hi=Math.max(mid*1.1,Math.max(...cm)*k);why='moyenne Cardmarket, toutes langues et tous états'}
+  else return null;
+  const notes=[why];
+  if(cond!=='NM')notes.push('état déduit par coefficient');
+  if(mult!==1){notes.push('édition 1 déduite par multiplicateur');lo/=1.4;hi*=1.6}
+  return {lo,mid,hi,why:notes.join(', '),conf:crew?.fr&&cond==='NM'&&mult===1?'moyenne':'faible'};
+}
+/*END*/
+const $=id=>document.getElementById(id),API='https://api.tcgdex.net/v2/';
+const CONDS={NM:'Near Mint (NM)',EX:'Excellent (EX)',GD:'Good (GD)',LP:'Light Played (LP)',PL:'Played (PL)',PO:'Poor (PO)'};
+const SRC=[['cmh','Cardmarket'],['sold','eBay : ventes réussies'],['ebay','eBay : offres en cours'],['vinted','Vinted']];
+const eur=x=>x.toLocaleString('fr-FR',{style:'currency',currency:'EUR'});
+const el=(t,txt,attrs={})=>{const e=document.createElement(t);if(txt!=null)e.textContent=txt;for(const k in attrs)e[k]=attrs[k];return e};
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
+const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}};
+let cfg=load('pk-cfg',structuredClone(DEFAULTS)),hist=load('pk-hist',[]),card=null,last=null,req=0;
+// --- Bonne fiche Cardmarket : même nom et mêmes attaques dans le catalogue officiel, puis ordre des numéros ---
+const flat=t=>t.normalize('NFD').toLowerCase().replace(/[^a-z0-9]/g,'');
+const cmName=t=>flat(t.replace(/ \[[^\]]*\]$/,'').toLowerCase().replace(/gold star|★|☆/g,'star').replace(/delta species|δ|\(.*?\)/g,'').replace(/lv\.? ?x|level x/g,'lvx').replace(/\blv\.? ?\d+/g,''));
+const cmAtk=t=>{const m=t.match(/\[([^\]]*)\]$/);return m?m[1].split('|').map(flat):[]};
+const atks=c=>(c.attacks||[]).filter(a=>a.name).map(a=>flat(a.name));
+const cmOrder=c=>[c.localId.replace(/\d/g,''),+c.localId.replace(/\D/g,'')||0];
+async function cmProduct(c){
+  const set=await get('en/sets/'+encodeURIComponent(c.set.id)),me=set.cards.find(x=>x.id===c.id);if(!me)return null;
+  const full=await Promise.all(set.cards.filter(x=>cmName(x.name)===cmName(me.name)).map(x=>get('en/cards/'+encodeURIComponent(x.id))));
+  const own=full.find(x=>x.id===c.id),ids=full.map(x=>x.pricing?.cardmarket?.idProduct).filter(Boolean);
+  if(!ids.length)for(const x of await Promise.all(set.cards.slice(0,3).map(x=>get('en/cards/'+encodeURIComponent(x.id)))))if(x.pricing?.cardmarket)ids.push(x.pricing.cardmarket.idProduct);
+  if(!ids.length)return null;
+  const r=await fetch('/serie?ids='+ids);if(!r.ok)throw Error('serie');
+  const d=await r.json(),a=atks(own),key=x=>[...new Set(atks(x))].sort().join();
+  // Fiche d'origine sans le bon nom ni aucune attaque commune : on préfère ne pas l'utiliser
+  const was=d.cartes.find(x=>x.id===c.pricing?.cardmarket?.idProduct),none=was&&a.length&&cmName(was.nom).replace(/lvx$/,'')!==cmName(me.name)&&!cmAtk(was.nom).some(x=>a.includes(x))?{sure:false,data:null}:null;
+  let P=d.cartes.filter(x=>cmName(x.nom)===cmName(me.name)),M=full;
+  if(a.length&&P.length){
+    const sc=x=>{const b=cmAtk(x.nom);return a.filter(y=>b.includes(y)).length-.1*b.filter(y=>!a.includes(y)).length},best=Math.max(...P.map(sc));
+    if(!P.some(x=>a.every(y=>cmAtk(x.nom).includes(y))))return none; // attaques différentes : pas la même carte
+    P=P.filter(x=>sc(x)===best);M=M.filter(x=>key(x)===key(own));
+  }
+  P.sort((x,y)=>x.id-y.id);M.sort((x,y)=>{const p=cmOrder(x),q=cmOrder(y);return p[0].localeCompare(q[0])||p[1]-q[1]});
+  const i=M.findIndex(x=>x.id===c.id),old=c.pricing?.cardmarket?.idProduct,alone=ids.filter(x=>x===old).length===1;
+  let p=null,sure=false;
+  if(P.length===M.length){p=P[i];sure=true}
+  else if(alone&&P.some(x=>x.id===old)){p=P.find(x=>x.id===old);sure=true}
+  else if(P.length>M.length)p=P[i];
+  return p?{sure,data:{...p.prix,idProduct:p.id,updated:d.date.replace(/([+-]\d\d)(\d\d)$/,'$1:$2')}}:none;
+}
+// L'édition 1 n'existe que dans ces séries (Set de Base, Jungle, Fossile, Team Rocket, Gym, Neo)
+const ED1SETS=new Set(['base1','base2','base3','base5','gym1','gym2','neo1','neo2','neo3','neo4']);
+// Tampons courants : [nom affiché, mots pour eBay, mots pour Vinted]
+const STAMPS=[['Avant-première (Prerelease)','(prerelease,"avant premiere","avant-premiere")','prerelease'],['Staff','staff','staff'],['Pokémon Center','"pokemon center"','pokemon center'],['Play! Pokémon','("play pokemon","play! pokemon")','play pokemon'],['League / Ligue','(league,ligue)','league'],['Championnat','(championnat,championship,championships)','championship'],['GameStop','gamestop','gamestop'],['EB Games','"eb games"','eb games'],['Build-A-Bear','"build a bear"','build a bear'],['Toys R Us','"toys r us"','toys r us'],['Logo de l\'extension','(logo,stamp,stamped)','stamp']];
+
+// Les longues listes de cartes sont gardées un jour sur l'appareil
+async function get(path){
+  const u=API+path,big=/^..\/(cards|sets|series\/tcgp)$/.test(path);let store,old;
+  if(big)try{store=await caches.open('listes-1');old=await store.match(u);if(old&&Date.now()-old.headers.get('x-lu')<864e5)return await old.json()}catch{}
+  try{
+    const r=await fetch(u);if(!r.ok)throw Error('HTTP '+r.status);if(!store)return await r.json();
+    const t=await r.text(),d=JSON.parse(t);store.put(u,new Response(t,{headers:{'x-lu':String(Date.now())}})).catch(()=>{});return d;
+  }catch(e){if(old)return old.json();throw e}
+}
+// --- Images de secours, par série : autre langue (T), pokemontcg.io (P), scrydex (S) ---
+const IMG={"col1":["T:en/col/col1","T:de/col/col1"],"sm115":["T:en/sm/sm115","T:de/sm/sm115"],"dp4":["T:en/dp/dp4"],"dp7":["T:en/dp/dp7"],"hgss3":["T:en/hgss/hgss3"],"dpp":["T:en/dp/dpp","S:dpp"],"svp":["T:en/sv/svp","S:svp"],"sm10":["T:en/sm/sm10","T:de/sm/sm10","T:es/sm/sm10"],"sm11":["T:en/sm/sm11","T:de/sm/sm11","T:es/sm/sm11"],"tk-xy-p":["T:es/tk/tk-xy-p"],"tk-sm-l":["T:es/tk/tk-sm-l"],"hgss2":["T:en/hgss/hgss2"],"tk-xy-sy":["T:es/tk/tk-xy-sy"],"hgssp":["T:en/hgss/hgssp","P:hsp"],"hgss1":["T:en/hgss/hgss1"],"tk-sm-r":["T:es/tk/tk-sm-r"],"sma":["T:en/sm/sma"],"tk-xy-w":["T:es/tk/tk-xy-w"],"dp2":["T:en/dp/dp2"],"tk-bw-e":["T:es/tk/tk-bw-e"],"tk-xy-b":["T:es/tk/tk-xy-b"],"tk-xy-latia":["T:es/tk/tk-xy-latia"],"xyp":["T:en/xy/xyp"],"tk-xy-n":["T:es/tk/tk-xy-n"],"smp":["T:en/sm/smp","P:smp"],"dp5":["T:en/dp/dp5"],"tk-xy-su":["T:es/tk/tk-xy-su"],"dp6":["T:en/dp/dp6","S:dp6"],"dp1":["T:en/dp/dp1","S:dp1"],"sm3.5":["T:de/sm/sm3.5","T:es/sm/sm3.5"],"tk-xy-latio":["T:es/tk/tk-xy-latio"],"tk-bw-z":["T:es/tk/tk-bw-z"],"hgss4":["T:en/hgss/hgss4"],"np":["T:en/pop/np"],"det1":["T:en/sm/det1","T:de/sm/det1","T:es/sm/det1"],"basep":["T:en/base/basep"],"exu":["P:ex10"],"sve":["S:sve","P:sve"],"tk-ex-latia":["P:tk1a"],"tk-ex-latio":["P:tk1b"],"tk-ex-p":["P:tk2a"],"tk-ex-m":["P:tk2b"],"2012bw":["P:mcd12"],"2014xy":["S:mcd14","P:mcd14"],"2011bw":["P:mcd11"],"2022swsh":["P:mcd22"],"2021swsh":["P:mcd21"],"2017sm":["S:mcd17","P:mcd17"],"sm7.5":["P:sm75"],"2015xy":["S:mcd15","P:mcd15"],"2016xy":["P:mcd16"],"cel25":["P:cel25"],"swsh12.5gg":["P:swsh12pt5gg"],"ecard2":["P:ecard2"],"swsh4.5sv":["P:swsh45sv"],"swshp":["S:swshp","P:swshp"],"swsh9tg":["P:swsh9tg"],"swsh10tg":["P:swsh10tg"],"swsh12tg":["P:swsh12tg"],"swsh11tg":["P:swsh11tg"],"mep":["S:mep"],"mee":["S:mee"],"2023sv":["S:mcd23"],"2024sv":["S:mcd24"]};
+const IMGX={"30th-c-001":"S:me55c-4","30th-c-002":"S:me55c-5","30th-c-003":"S:me55c-11","30th-c-004":"S:me55c-11g","30th-c-005":"S:me55c-18","30th-c-006":"S:me55c-19","30th-c-007":"S:me55c-25","30th-c-008":"S:me55c-33","30th-c-009":"S:me55c-41","30th-c-010":"S:me55c-43","30th-c-011":"S:me55c-47","30th-c-012":"S:me55c-50","30th-c-013":"S:me55c-57","30th-c-014":"S:me55c-58","30th-c-015":"S:me55c-69","30th-c-016":"S:me55c-85","30th-c-017":"S:me55c-89","30th-c-018":"S:me55c-94","30th-c-021":"S:me55c-101","30th-c-023":"S:me55c-106m","30th-c-024":"S:me55c-106","30th-c-025":"S:me55c-108","30th-c-026":"S:me55c-114","30th-c-027":"S:me55c-123","30th-c-028":"S:me55c-138","30th-c-029":"S:me55c-149","30th-c-030":"S:me55c-203","cel25cc-CC001":"P:cel25c/2_A","cel25cc-CC002":"P:cel25c/4_A","cel25cc-CC003":"P:cel25c/15_A","cel25cc-CC004":"P:cel25c/73_A","cel25cc-CC005":"P:cel25c/8_A","cel25cc-CC006":"P:cel25c/15_B","cel25cc-CC007":"P:cel25c/15_C","cel25cc-CC008":"P:cel25c/24_A","cel25cc-CC009":"P:cel25c/20_A","cel25cc-CC010":"P:cel25c/66_A","cel25cc-CC011":"P:cel25c/9_A","cel25cc-CC012":"P:cel25c/86_A","cel25cc-CC013":"P:cel25c/88_A","cel25cc-CC014":"P:cel25c/93_A","cel25cc-CC015":"P:cel25c/17_A","cel25cc-CC016":"P:cel25c/15_D","cel25cc-CC017":"P:cel25c/109_A","cel25cc-CC018":"P:cel25c/145_A","cel25cc-CC019":"P:cel25c/107_A","cel25cc-CC020":"P:cel25c/113_A","cel25cc-CC021":"P:cel25c/114_A","cel25cc-CC022":"P:cel25c/54_A","cel25cc-CC023":"P:cel25c/97_A","cel25cc-CC024":"P:cel25c/76_A","cel25cc-CC025":"P:cel25c/60_A","ecard2-H01":"P:ecard2/H1","ecard2-H02":"P:ecard2/H2","ecard2-H03":"P:ecard2/H3","ecard2-H04":"P:ecard2/H4","ecard2-H05":"P:ecard2/H5","ecard2-H06":"P:ecard2/H6","ecard2-H07":"P:ecard2/H7","ecard2-H08":"P:ecard2/H8","ecard2-H09":"P:ecard2/H9"};
+const NOIMG=new Set(["exu-%3F", "hgssp-HGSS18"]); // introuvables
+function imgUrls(c,big){
+  const n=c.localId.replace(/^0+(?=.)/,''),sid=c.id.slice(0,c.id.length-c.localId.length-1),q=big?'high':'low';
+  const P=x=>`https://images.pokemontcg.io/${x}${big?'_hires':''}.png`,S=x=>`https://images.scrydex.com/pokemon/${x}/${big?'large':'small'}`;
+  const o=c.image?[`${c.image}/${q}.webp`]:[],x=IMGX[c.id];
+  if(NOIMG.has(c.id))return o;
+  if(x)o.push(x[0]==='P'?P(x.slice(2)):S(x.slice(2)));
+  for(const y of IMG[sid]||[]){const v=y.slice(2);o.push(y[0]==='T'?`https://assets.tcgdex.net/${v}/${c.localId}/${q}.webp`:y[0]==='P'?P(v+'/'+n):S(v+'-'+n))}
+  return o;
+}
+// Essaie chaque adresse, puis appelle « vide » si aucune ne marche
+function showImg(img,c,big,empty){
+  const l=imgUrls(c,big);let i=0;const next=()=>{if(i<l.length)img.src=l[i++];else{img.onerror=null;empty()}};
+  img.onerror=next;next();
+}
+// --- Recherche tolérante aux fautes ---
+const words=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[☆★]/g,' star ').replace(/♀/g,' f ').replace(/♂/g,' m ').replace(/[^a-z0-9]+/g,' ').trim().split(' ').filter(Boolean);
+// Écriture simplifiée selon le son : « picatchou » et « pikachu » se rejoignent
+const sound=w=>w.replace(/ph/g,'f').replace(/eau|au/g,'o').replace(/ou/g,'u').replace(/tch|sch|sh/g,'ch').replace(/ch/g,'1').replace(/qu|q|ck|c(?![eiy])/g,'k').replace(/c/g,'s').replace(/z/g,'s').replace(/y/g,'i').replace(/ai|ei/g,'e').replace(/h/g,'').replace(/w/g,'v').replace(/(.)\1+/g,'$1').replace(/(?<=..)[esxt]$/,'');
+function dist(a,b,max){ // lettres ajoutées, oubliées, changées ou inversées
+  if(Math.abs(a.length-b.length)>max)return 99;
+  let p2=[],p=[...Array(b.length+1).keys()];
+  for(let i=1;i<=a.length;i++){const c=[i];
+    for(let j=1;j<=b.length;j++){const d=a[i-1]===b[j-1]?0:1;c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+d);
+      if(i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1])c[j]=Math.min(c[j],p2[j-2]+1)}
+    p2=p;p=c}
+  return p[b.length];
+}
+const indexes={};
+function index(lang){
+  return indexes[lang]??=(async()=>{
+    const [all,ss,pocket]=await Promise.all([get(lang+'/cards'),get(lang+'/sets'),get(lang+'/series/tcgp')]);
+    const S=new Map(ss.map(x=>[x.id,x])),no=new Set(pocket.sets.map(x=>x.id)),vocab=new Map(),cards=[];
+    for(const c of all){const sid=c.id.slice(0,c.id.length-c.localId.length-1);if(no.has(sid)||!c.name)continue;
+      const st=S.get(sid);cards.push({c,setName:st?.name||sid,off:st?.cardCount?.official,num:normNum(c.localId),name:words(c.name),set:words(st?.name||'')});}
+    for(const x of cards)for(const w of [...x.name,...x.set])if(!vocab.has(w))vocab.set(w,sound(w));
+    return {cards,vocab};
+  })().catch(e=>{delete indexes[lang];throw e});
+}
+const normNum=x=>x.toUpperCase().replace(/^0+(?=.)/,'');
+// Pour un mot tapé : les mots connus qui lui ressemblent, avec leur écart
+const stem=w=>w.length>4?w.replace(/(es|e|s|x)$/,''):w; // obscur, obscure, obscurs
+function near(q,vocab,wide){
+  const m=new Map();if(vocab.has(q))m.set(q,0);
+  for(const w of vocab.keys())if(w!==q){if(q.length>4&&!/\d/.test(q)&&stem(w)===stem(q))m.set(w,.1);else if(q.length>=2&&w.startsWith(q))m.set(w,.3);else if(q.length>=4&&w.includes(q))m.set(w,.6)}
+  if((m.size&&!wide)||/^\d+$/.test(q)||q.length<3)return m;
+  const max=q.length<=3?1:q.length<=7?2:3,sq=sound(q);let best=99;
+  for(const [w,sw] of vocab){if(w.length<3||/^\d+$/.test(w))continue;
+    const d=Math.min(dist(q,w,max),sq.length>2&&sq===sw?.8:99,sq.length>3?dist(sq,sw,max-1)+.9:99);
+    if(d<=max&&!m.has(w)){m.set(w,d);best=Math.min(best,d)}}
+  for(const [w,d] of m)if(!wide&&d>best+.5)m.delete(w);
+  return m;
+}
+const ED1=/(?:^|\s)(?:1\s*(?:[eè]re|re|er|st)?\s*[eé]d(?:ition|it)?|[eé]d(?:ition|it)?\.?\s*1|(?:first|premi[eè]re)\s+[eé]dition)(?=\s|$)/i;
+function find(ix,text,numText){
+  let num=numText.trim(),q=text;
+  const inName=q.match(/(?:^|\s)#?([a-z]{0,5}\d+[a-z]?)\s*\/\s*([a-z]{0,5}\d+)(?=\s|$)/i);
+  if(inName){q=q.replace(inName[0],' ');num=num||inName[1]+'/'+inName[2]}
+  q=q.replace(/gold\s*star/gi,'star');
+  const [n0,t0]=num.split('/').map(x=>normNum(x.replace(/[#\s]/g,'')));
+  const toks=words(q).map(w=>/^m(i|y)(ou|u|w)?t(ou|w|wo|u)$/.test(w)||w==='mioutwo'?'mewtwo':w).flatMap(w=>{const m=!ix.vocab.has(w)&&w.match(/^(.{3,})(gx|ex|vmax|vstar)$/);return m?[m[1],m[2]]:[w]});
+  if(!toks.length&&!n0)return {list:[],fix:'',relaxed:false};
+  const run=(ts,lax,wide)=>{const maps=ts.map(t=>near(t,ix.vocab,wide)),out=[];
+    for(const x of ix.cards){let cost=0,fix=[],named=false;
+      for(let i=0;i<ts.length;i++){let b=99,bw='';
+        for(const w of x.name){const d=maps[i].get(w);if(d<b){b=d;bw=w}}
+        for(const w of x.set){const d=maps[i].get(w)+.4;if(d<b){b=d;bw=w}}
+        if(/\d/.test(ts[i])&&!n0&&normNum(ts[i])===x.num&&b>.1){b=.1;bw=ts[i]}
+        if(b===99){if(lax){cost+=i?5:50;continue}cost=99;break}if(x.name.includes(bw))named=true;cost+=b;if(maps[i].get(bw)>=.8)fix.push(bw)}
+      if(cost!==99&&(!lax||named))out.push({...x,cost:cost+Math.max(0,x.name.length-ts.length)*.05,fix:fix.join(' ')})}
+    return out};
+  let hits=run(toks),partial=false;
+  // « draco feu » : on essaie aussi en recollant deux mots voisins
+  for(let i=0;i+1<toks.length;i++)if(!/^\d+$/.test(toks[i]+toks[i+1])){const t=[...toks];t.splice(i,2,toks[i]+toks[i+1]);hits.push(...run(t).map(h=>({...h,cost:h.cost+.2})))}
+  if(!hits.length)hits=run(toks,false,true); // rien : on élargit à tous les mots proches
+  if(!hits.length&&toks.length>1){hits=run(toks,true);partial=hits.length>0}
+  const uniq=new Map();for(const h of hits.sort((a,b)=>a.cost-b.cost))if(!uniq.has(h.c.id))uniq.set(h.c.id,h);
+  hits=[...uniq.values()];if(hits.length)hits=hits.filter(h=>h.cost<=hits[0].cost+1.2);
+  let relaxed=false;
+  if(n0){const same=hits.filter(h=>h.num===n0);
+    if(same.length){const exact=t0?same.filter(h=>normNum(String(h.off??''))===t0):[];hits=exact.length?exact:same}
+    else relaxed=hits.length>0;}
+  return {list:hits,fix:hits[0]?.fix||'',relaxed,partial};
+}
+function showCards(shown,lang,first){
+    for(const {c,setName} of shown){const b=el('button');b.type='button';
+      const im=el('img',null,{alt:'',loading:'lazy'});
+      b.append(im,
+        el('strong',c.name),el('br'),`${setName}, n° ${c.localId}`);
+      showImg(im,c,false,()=>im.replaceWith(Object.assign(el('div','Sans image'),{className:'noimg'})));b.onclick=()=>pick(c.id,lang,first);$('results').append(b);}
+}
+async function search(){
+  const me=++req,lang=$('lang').value,typed=$('q').value,num=$('num').value,first=ED1.test(typed),text=typed.replace(ED1,' ');
+  if(text.trim().length<2&&!num.trim()){$('msg').textContent='';$('results').replaceChildren();return}
+  if(!indexes[lang])$('msg').textContent='Chargement du catalogue…';
+  try{
+    const ix=await index(lang);if(me!==req)return;
+    let r=find(ix,text,num),other=false,from=ix;
+    if(!r.list.length||r.fix||r.partial){ // peut-être un nom dans l'autre langue
+      const o=lang==='fr'?'en':'fr',ox=await index(o).catch(()=>null);if(me!==req)return;
+      if(ox){const ro=find(ox,text,num);
+        if(ro.list.length&&(!r.list.length||ro.list[0].cost+.3<r.list[0].cost||(r.relaxed&&!ro.relaxed&&!ro.partial))){
+          const ids=new Map(ix.cards.map(x=>[x.c.id,x])),l=ro.list.filter(h=>ids.has(h.c.id)).map(h=>({...ids.get(h.c.id),cost:h.cost}));
+          if(l.length){r={...ro,list:l};other=true}}}
+    }
+    $('results').replaceChildren();const n=r.list.length,shown=r.list.slice(0,60);
+    $('msg').textContent=!n?'Aucune carte trouvée. Essaie seulement le nom du Pokémon.'
+      :(r.fix?`Recherche corrigée : « ${r.fix} ». `:'')+(other?`Nom ${lang==='fr'?'anglais':'français'} reconnu. `:'')+(r.partial?'Aucune carte ne correspond à tous les mots, voici les plus proches. ':'')+(r.relaxed?'Aucune carte avec ce numéro, voici les plus proches. ':'')
+      +`${n} carte${n>1?'s':''}`+(n>60?', les 60 premières sont affichées : ajoute le numéro ou la série.':' : choisis la tienne.');
+    showCards(shown,lang,first);
+  }catch(err){if(me===req)$('msg').textContent='TCGdex ne répond pas ('+err.message+'). Vérifie ta connexion et réessaie.'}
+}
+let typing;const later=()=>{clearTimeout(typing);typing=setTimeout(search,250)};
+$('search').onsubmit=e=>{e.preventDefault();clearTimeout(typing);search()};
+$('q').oninput=$('num').oninput=later;$('lang').onchange=search;
+const mults=load('pk-mult',{});
+async function pick(id,lang,first){
+  const me=++req;$('msg').textContent='Chargement de la carte… (jusqu\'à 30 secondes la première fois de la journée)';
+  let c;try{c=await get(lang+'/cards/'+encodeURIComponent(id))}catch(err){if(me===req)$('msg').textContent='Carte indisponible ('+err.message+').';return}
+  let fixed=null,failed=false,rate=0,crew=null;
+  const prev=card;card=c;
+  const num=number();card=prev;
+  await Promise.all([
+    (async()=>{if(lang!=='fr')return;
+      if(location.protocol==='file:'){crew={err:'Cote française indisponible : ouvre l\'estimateur avec l\'application.'};return}
+      try{const x=await fetch('/cote?'+new URLSearchParams({nom:c.name,numero:num}));if(!x.ok)throw 0;
+        const key=n=>n.toUpperCase().split('/').map(p=>p.replace(/^0+(?=.)/,'')).join('/'),flat=t=>t.normalize('NFD').toLowerCase().replace(/[^a-z0-9]/g,'');
+        let l=(await x.json()).filter(y=>key(y.numero)===key(num));
+        if(l.length>1)l=l.filter(y=>flat(y.extension)===flat(c.set.name));
+        const y=l.length===1?l[0]:null;
+        crew=y&&y.cote_eur>0?{eur:y.cote_eur,source:y.source_cote,detail:y.detail_source,date:y.date_cote,page:y.page,fr:/fran/i.test(y.source_cote)}:{err:y?'TCG Crew connaît cette carte mais ne publie pas de cote aujourd\'hui. Relève les prix français à la main.':'Cette carte n\'est pas couverte par TCG Crew (surtout des cartes à 10 € et plus).'};
+      }catch{crew={err:'TCG Crew ne répond pas pour le moment.'}}})(),
+    (async()=>{if(location.protocol==='file:')return;try{fixed=await cmProduct(c)}catch{failed=true}})(),
+    (async()=>{try{const x=await fetch('https://api.frankfurter.dev/v1/latest?base=USD&symbols=EUR');if(x.ok)rate=(await x.json()).rates.EUR}catch{}})()]);
+  if(me!==req)return;
+  card=c;if(fixed)card.pricing={...card.pricing,cardmarket:fixed.data};card.cmSure=!!fixed?.sure;card.cmFailed=failed;card.rate=rate;card.crew=crew;$('force').checked=false;card.lang=lang;$('msg').textContent='';$('results').replaceChildren();$('work').hidden=false;
+  $('cimg').hidden=false;$('cimg').alt=c.name;$('cimg').removeAttribute('src');showImg($('cimg'),c,true,()=>$('cimg').hidden=true);
+  $('cname').textContent=c.name;$('cset').textContent=`${c.set.name}, n° ${number()}, ${c.rarity||''}`;
+  const v=c.variants||{};$('variant').replaceChildren(new Option('Normale','normal'),new Option('Holo','holo'),new Option('Reverse','rev'),new Option('Avec tampon (stamp)','stamp'));
+  $('variant').value=baseVariant();$('stamp').value='';
+  const ed=ED1SETS.has(c.set.id)&&v.firstEdition!==false;$('edbox').hidden=!ed;$('edition').value=first&&ed?'first':'unl';
+  const auto=usRatio();$('mult').value=mults[c.id]??(auto?auto.toFixed(1):'');
+  $('extra').value='';
+  render();$('work').scrollIntoView({behavior:'smooth'});
+}
+const number=()=>/^\d+$/.test(card.localId)&&card.set.cardCount?.official?`${card.localId}/${card.set.cardCount.official}`:card.localId;
+function cmPrices(){
+  const p=card.pricing?.cardmarket;if(!p)return[];
+  const x=$('variant').value==='rev'?'-holo':'';
+  return [p['trend'+x],p['avg7'+x],p['avg30'+x]].filter(n=>n>0);
+}
+function usPrice(){
+  const t=card.pricing?.tcgplayer;if(!t||!card.rate)return 0;
+  const rev=$('variant').value==='rev';
+  const k=Object.keys(t).find(k=>t[k]?.marketPrice>0&&(rev?/reverse/i.test(k):!/reverse|1st/i.test(k)));
+  return k?t[k].marketPrice*card.rate:0;
+}
+const baseVariant=()=>{const v=card.variants||{};return v.holo&&!v.normal||(!v.normal&&!v.holo&&/holo/i.test(card.rarity||''))?'holo':'normal'};
+const listed=x=>{const v=card.variants||{},t=Object.keys(card.pricing?.tcgplayer||{}).filter(k=>card.pricing.tcgplayer[k]?.productId);
+  return x===baseVariant()||(x==='rev'?v.reverse||t.some(k=>/reverse/i.test(k)):x==='holo'?v.holo||t.some(k=>/^holo|-holo/i.test(k)&&!/reverse/i.test(k)):v.normal)};
+const stampInfo=()=>{const t=$('stamp').value.trim(),k=STAMPS.find(x=>x[0].toLowerCase()===t.toLowerCase());return k?[k[1],k[2]]:t?['"'+t.replace(/"/g,'')+'"',t]:['(stamp,stamped,tampon,tamponnee)','stamp']};
+const isFirst=()=>!$('edbox').hidden&&$('edition').value==='first';
+// Écart édition 1 / illimitée sur le marché américain, seul endroit où les deux prix sont séparés
+function usRatio(){
+  const t=card.pricing?.tcgplayer;if(!t)return 0;
+  const p=x=>{const k=Object.keys(t).find(k=>x.test(k)&&t[k]?.marketPrice>0);return k?t[k].marketPrice:0};
+  const a=p(/^1st/i),b=p(/^unlimited/i);return a&&b&&a/b>=1.1&&a/b<=15?a/b:0;
+}
+const cmSearch=()=>'https://www.cardmarket.com/fr/Pokemon/Products/Search?searchString='+encodeURIComponent(card.name);
+const cmLink=why=>{const id=card.pricing?.cardmarket?.idProduct;return id&&!why&&$('variant').value!=='stamp'?'https://www.cardmarket.com/fr/Pokemon/Products?idProduct='+id+'&language='+(card.lang==='fr'?2:1)+'&minCondition='+{NM:2,EX:3,GD:4,LP:5,PL:6,PO:7}[$('cond').value]+($('edbox').hidden?'':'&isFirstEd='+(isFirst()?'Y':'N'))+($('variant').value==='rev'?'&isReverseHolo=Y':''):cmSearch()};
+function links(){
+  const va=$('variant').value,kw=va==='rev'?'reverse':va==='holo'&&baseVariant()!=='holo'?'holo':'',st=va==='stamp'?stampInfo():['',''];
+  const q=[card.name.replace(/[☆★]/g,'star'),number(),kw,$('extra').value.trim()].filter(Boolean).join(' ');
+  const old=!$('edbox').hidden,ed=!old?'':isFirst()?' ("edition 1","1ere edition","1re edition","1er edition","ed 1",ed1,"1st edition")':' -"edition 1" -"1ere edition" -"1er edition" -"ed 1" -ed1 -"1st edition"';
+  const eb='https://www.ebay.fr/sch/i.html?_nkw='+encodeURIComponent(q+(st[0]&&' '+st[0])+ed+(va==='rev'||va==='stamp'?'':' -reverse')+' -lot -proxy -psa -pca -cgc'+(card.lang==='fr'?' -italien -italienne -ita -anglais -anglaise -japonais -japonaise -jap':''))+(card.lang==='fr'?'&LH_PrefLoc=1':'');
+  return {vinted:'https://www.vinted.fr/catalog?search_text='+encodeURIComponent('pokemon '+q+(st[1]&&' '+st[1])+(isFirst()?' édition 1':'')),sold:eb+'&LH_Sold=1&LH_Complete=1',ebay:eb+'&LH_BIN=1',cmh:cmLink(cmDoubt())};
+}
+const cmDoubt=()=>card.cmSure?'':suspect(cmPrices(),usPrice(),false);
+function row(tag,cells){const r=el('tr');cells.forEach(c=>r.append(c instanceof Node?c:el(tag,c)));return r}
+function render(){
+  if(!card)return;
+  const L=links();SRC.forEach(([k])=>$('l-'+k).href=L[k]);
+  const p=card.pricing?.cardmarket,raw=cmPrices(),us=usPrice(),why=cmDoubt(),cm=why&&!$('force').checked?[]:raw;$('cm').replaceChildren();
+  const cr=card.crew,va=$('variant').value,crew=cr?.eur&&va!=='rev'?cr:null;
+  $('stampbox').hidden=va!=='stamp';
+  $('varmsg').textContent=card.cmFailed?'Catalogue Cardmarket indisponible : la fiche Cardmarket peut être fausse. Réessaie plus tard.':va==='stamp'?'Tampon : aucune cote automatique ne le distingue. Le bouton Cardmarket ouvre une recherche par nom, car ces cartes y ont souvent leur propre fiche.':!listed(va)?'Cette version n\'est pas répertoriée pour cette carte : vérifie qu\'elle existe.':va!=='rev'&&card.variants?.normal&&card.variants?.holo?'Cette carte existe en normale et en holo : la cote ne sépare pas toujours les deux.':'';
+  if(crew){$('cm').append(el('strong',`Cote française NM : ${eur(crew.eur)}`),` (${crew.detail}, ${new Date(crew.date).toLocaleDateString('fr-FR')}). `,
+    /^https:\/\/tcgcrew\.com\//.test(crew.page)?el('a','Source : TCG Crew',{href:crew.page,target:'_blank',rel:'noopener'}):'',el('br'))}
+  else if(cr)$('cm').append(cr.err||'La cote française ne vaut pas pour la version reverse.',el('br'));
+  if(raw.length){$('cm').append(`Cardmarket, toutes langues et tous états : ${eur(quantile(raw,.5))} (relevé du ${new Date(p.updated).toLocaleDateString('fr-FR')}). `);}
+  else $('cm').append('Aucun prix Cardmarket pour cette version. ');
+  if(us)$('cm').append(`Contrôle américain, hors calcul : ${eur(us)}. `);
+  $('warn').textContent=why?`Fiche Cardmarket douteuse : ${why}. ${cm.length?'Tu as choisi de l\'utiliser.':'Elle est exclue du calcul.'+(crew?' La cote française la remplace.':' Regarde les prix du moment ci-dessous.')}`:'';
+  $('forcebox').hidden=!why||!!crew;
+  const first=isFirst(),k=+$('mult').value,guess=first&&k>=1,drop=(first&&!guess)||va==='stamp'||!listed(va);
+  $('multbox').hidden=!first;
+  $('edmsg').textContent=!first?($('edbox').hidden||crew?'':'Illimitée : la moyenne Cardmarket peut contenir des éditions 1, donc être un peu haute.')
+    :guess?`Édition 1 : les cotes ne la distinguent pas. Je les multiplie par ${k.toLocaleString('fr-FR')} ${mults[card.id]?'(ton réglage)':'(écart constaté aux États-Unis)'}.`
+    :'Édition 1 : aucun écart de prix fiable pour cette carte. Tu peux indiquer toi-même un multiplicateur.';
+  const plain=estimate({cm,crew,cond:$('cond').value,cfg});
+  last=drop?null:estimate({cm,crew,mult:guess?k:1,cond:$('cond').value,cfg});
+  $('save').disabled=!last;
+  if(!last){$('big').textContent='Pas de cote fiable';$('range').textContent=(!plain||first?'':va==='stamp'?`Sans tampon, cette carte est estimée à ${eur(plain.mid)}. `:`Si cette version existe bien, la moyenne Cardmarket donne environ ${eur(plain.mid)}. `)+'Regarde les prix du moment ci-dessous, en priorité les ventes réussies eBay.';$('conf').textContent='';return}
+  $('big').textContent=eur(last.mid);$('range').textContent=`Fourchette : ${eur(last.lo)} à ${eur(last.hi)}`;
+  $('conf').textContent=`Fiabilité ${last.conf} : ${last.why}. Compare avec les ventes réussies eBay.`;
+}
+function renderHist(){
+  $('csv').disabled=!hist.length;$('hist').replaceChildren();
+  if(!hist.length){$('hist').append(row('td',['Aucune estimation enregistrée.']));return}
+  $('hist').append(row('th',['Date','Carte','État','Estimation','Fourchette','Fiabilité','']),...hist.map((h,i)=>{
+    const td=el('td'),b=el('button','Supprimer');b.onclick=()=>{if(confirm('Supprimer cette estimation ?')){hist.splice(i,1);store('pk-hist',hist);renderHist()}};td.append(b);
+    return row('td',[new Date(h.date).toLocaleDateString('fr-FR'),h.carte,h.etat,eur(h.mid),`${eur(h.lo)} à ${eur(h.hi)}`,h.conf,td])}));
+}
+$('save').onclick=()=>{
+  hist.unshift({date:new Date().toISOString(),carte:[card.name,card.set.name,number(),card.lang.toUpperCase(),$('variant').selectedOptions[0].text,$('variant').value==='stamp'?$('stamp').value.trim():'',isFirst()?'édition 1':'',$('extra').value.trim()].filter(Boolean).join(', '),etat:$('cond').value,lo:last.lo,mid:last.mid,hi:last.hi,conf:last.conf});
+  if(!store('pk-hist',hist))alert('Ton navigateur bloque l\'enregistrement. Exporte l\'historique en CSV avant de fermer.');renderHist();
+};
+$('csv').onclick=()=>{
+  const q=x=>'"'+String(x).replace(/^[=+@-]/,"'$&").replace(/"/g,'""')+'"',n=x=>x.toFixed(2).replace('.',',');
+  const t='\ufeffDate;Carte;État;Bas;Estimation;Haut;Fiabilité\n'+hist.map(h=>[h.date.slice(0,10),h.carte,h.etat,n(h.lo),n(h.mid),n(h.hi),h.conf].map(q).join(';')).join('\n');
+  const a=el('a',null,{href:URL.createObjectURL(new Blob([t],{type:'text/csv'})),download:'estimations-pokemon.csv'});a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+function settings(){
+  $('settings').replaceChildren();
+  const add=(o,k,label,step)=>{const d=el('div'),i=el('input',null,{type:'number',min:0,step,value:o[k],id:'s-'+k});
+    i.oninput=()=>{if(i.value!==''&&+i.value>=0){o[k]=+i.value;store('pk-cfg',cfg);render()}};d.append(el('label',label,{htmlFor:'s-'+k}),i);$('settings').append(d)};
+  for(const k in cfg.c)add(cfg.c,k,'Coefficient '+k,.05);
+}
+$('reset').onclick=()=>{cfg=structuredClone(DEFAULTS);store('pk-cfg',cfg);settings();render()};
+for(const k in CONDS)$('cond').add(new Option(CONDS[k],k));
+for(const [k,t] of SRC)$('sources').append(el('a',t,{id:'l-'+k,target:'_blank',rel:'noopener'}));
+$('mult').oninput=()=>{const x=+$('mult').value;if(x>=1)mults[card.id]=x;else delete mults[card.id];store('pk-mult',mults);render()};
+$('edition').onchange=$('force').onchange=$('cond').onchange=$('variant').onchange=$('extra').oninput=$('stamp').oninput=render;
+for(const x of STAMPS)$('stamps').append(new Option(x[0],x[0]));
+// --- Scan : le Mac lit le texte de la photo, puis on retrouve la carte par numéro et par nom ---
+const onMac=['localhost','127.0.0.1'].includes(location.hostname)&&!document.documentElement.dataset.web;
+// Version en ligne : la photo est lue par le téléphone lui-même
+const web=!!document.documentElement.dataset.web;
+async function readPhoto(file,lab){
+  if(web){
+    const wait=setTimeout(()=>lab.textContent='Préparation du scanner (première fois)…',2500);
+    try{const m=await import('/lecteur.mjs');await m.preparer();clearTimeout(wait);lab.textContent='Lecture de la carte…';await new Promise(r=>setTimeout(r,60));return await m.lire(file)}finally{clearTimeout(wait)}
+  }
+  const r=await fetch('/photo',{method:'POST',headers:{'X-Estimateur':'1'},body:file});if(!r.ok)throw Error('photo');return (await r.json()).lignes;
+}
+function identify(ix,lines){
+  const skip=/evolution|volution de|evolves|placez|put .* on/i,L=lines.filter(l=>!skip.test(l.texte)).map(l=>flat(l.texte.replace(/[☆★]/g,'star'))).filter(x=>x.length>1);
+  const all=lines.map(l=>l.texte).join('\n'),nums=[...all.matchAll(/([A-Z]{0,4}\d{1,3}[a-z]?)\s?\/\s?([A-Z]{0,4}\d{2,3})(?!\d)/g)].map(m=>[normNum(m[1]),normNum(m[2])]);
+  const promo=[...all.matchAll(/\b((?:SWSH|SM|XY|BW|HGSS|DP)\s?\d{2,3})\b/g)].map(m=>normNum(m[1].replace(/\s/,'')));
+  const memo=new Map(),joined=flat(all),mark=x=>x.name.some(w=>/^(gx|ex|vmax|vstar)$/.test(w)&&joined.includes('pokemon'+w));
+  // Les symboles (étoile, GX, ex…) sont souvent mal lus : on compare aussi le nom sans eux
+  const nameScore=x=>{const b=x.name.filter((w,i)=>!i||!/^(star|gx|ex|v|vmax|vstar|g|gl|lv|x)$/.test(w)).join('');return Math.max(score1(flat(x.name.join(''))),b.length<x.name.join('').length?score1(b)*.9:0)};
+  const score1=n=>{if(n.length<2)return 0;if(memo.has(n))return memo.get(n);let b=0;
+    for(const l of L){if(l===n)b=Math.max(b,1);else if(n.length>=6&&l.includes(n)&&l.length<n.length+16)b=Math.max(b,.88);else if(n.length>=4&&l.startsWith(n))b=Math.max(b,.95-Math.min(.25,(l.length-n.length)*.012));else if(n.length>=4&&Math.abs(l.length-n.length)<=2){const d=dist(n,l,2);if(d<=2)b=Math.max(b,1-d/n.length)}}
+    memo.set(n,b);return b};
+  const out=[];
+  for(const x of ix.cards){
+    const off=normNum(String(x.off??'')),full=nums.some(([a,t])=>a===x.num&&t===off)||promo.includes(x.num),half=!full&&nums.some(([a])=>a===x.num);
+    const s=nameScore(x);
+    if(full||s>=.7)out.push({...x,s:s*10+(full?12:half?2:0)+(mark(x)?2:0)+(s>=.7?Math.min(x.name.join('').length,20)*.05:0),name1:s,full});
+  }
+  out.sort((a,b)=>b.s-a.s);
+  const best=out[0];if(!best)return {list:[],sure:false};
+  const list=out.filter(x=>x.s>=best.s-(best.full&&best.name1>=.7?1.5:3));
+  return {list,sure:list.length===1&&best.full&&best.name1>=.7};
+}
+async function scan(file){
+  if(!file)return;
+  if(location.protocol==='file:'){$('msg').textContent='Le scan marche seulement dans l\'application.';return}
+  const me=++req,lab=$('scan').querySelector('span');$('results').replaceChildren();$('scan').disabled=true;lab.textContent='Lecture de la carte…';$('msg').textContent='';
+  try{
+    const lignes=await readPhoto(file,lab);if(me!==req)return;
+    const text=lignes.map(l=>l.texte).join(' ');
+    const plain=text.normalize('NFD').replace(/[\u0300-\u036f]/g,''),en=(plain.match(/weakness|retreat|damage|energy|\bHP\b/gi)||[]).length,fr=(plain.match(/faiblesse|retraite|degats|energie|\bPV\b/gi)||[]).length;
+    let lang=en>fr?'en':'fr',found=identify(await index(lang),lignes);if(me!==req)return;
+    if(!found.sure){const l2=lang==='fr'?'en':'fr',f2=identify(await index(l2),lignes);if(me!==req)return;if(f2.sure||!found.list.length&&f2.list.length){lang=l2;found=f2}}
+    $('lang').value=lang;
+    if(!found.list.length){$('msg').textContent='Carte non reconnue. Prends-la à plat, bien éclairée, sans reflet, avec le bas de la carte visible. Tu peux aussi taper son nom.';return}
+    const top=found.list[0];$('q').value=top.c.name;$('num').value=top.full?top.c.localId+(top.off?'/'+top.off:''):'';
+    if(found.sure){await pick(top.c.id,lang);$('msg').textContent=`Carte reconnue : ${top.c.name}, ${top.setName}. Vérifie que c'est bien la tienne, puis choisis son état.`}
+    else{showCards(found.list.slice(0,60),lang,false);$('msg').textContent=(top.full?'Plusieurs cartes possibles':'Numéro illisible, mais le nom est reconnu')+` : choisis la tienne (${found.list.length}${found.list.length>60?', 60 affichées':''}).`}
+  }catch(err){if(me===req)$('msg').textContent=err.message==='photo'?'La photo n\'a pas pu être lue. Essaie une autre photo ou réessaie.':'Connexion impossible. Réessaie.'}
+  finally{$('scan').disabled=false;lab.textContent='Scanner une carte';$('photo').value=''}
+}
+$('scan').onclick=()=>$('photo').click();$('photo').onchange=()=>scan($('photo').files[0]);
+addEventListener('paste',e=>{const f=[...e.clipboardData.files].find(f=>f.type.startsWith('image/'));if(f){e.preventDefault();scan(f)}});
+addEventListener('dragover',e=>{if(e.dataTransfer.types.includes('Files')){e.preventDefault();document.body.classList.add('drop')}});
+addEventListener('dragleave',e=>{if(!e.relatedTarget)document.body.classList.remove('drop')});
+addEventListener('drop',e=>{document.body.classList.remove('drop');const f=e.dataTransfer.files[0];if(f){e.preventDefault();scan(f)}});
+// --- Accès téléphone ---
+$('phone').hidden=!onMac;
+async function tel(action){
+  const b=$('telbody');
+  try{
+    const r=await fetch('/telephone',{method:'POST',headers:{'X-Estimateur':'1'},body:action});if(!r.ok)throw 0;const d=await r.json();
+    $('telon').hidden=d.actif;$('teloff').hidden=!d.actif;b.replaceChildren();
+    if(!d.actif){b.append(el('p','Ton téléphone utilisera l\'estimateur à travers ton Mac. Le Mac doit être allumé avec l\'application ouverte, et les deux sur le même Wi-Fi.'),el('p','L\'accès est protégé par une clé secrète contenue dans le QR code. N\'active pas cet accès sur un Wi-Fi public.',{className:'mut'}));return}
+    const ol=el('ol');for(const t of ['Scanne ce code avec l\'appareil photo du téléphone.','iPhone : touche Partager, puis « Sur l\'écran d\'accueil ».','Android : menu de Chrome, puis « Ajouter à l\'écran d\'accueil ».'])ol.append(el('li',t));
+    b.append(el('img',null,{src:'/qr.png?'+Date.now(),alt:'QR code d\'accès'}),ol);
+    if(d.adresses[1])b.append(el('p','Si la page ne s\'ouvre pas, tape cette adresse : ',{className:'mut'}),el('p',d.adresses[1],{style:'overflow-wrap:anywhere;font-size:.85rem;user-select:all'}));
+  }catch{b.replaceChildren(el('p','L\'accès téléphone n\'a pas pu démarrer. Relance l\'application.'))}
+}
+$('phone').onclick=()=>{tel('');$('teldlg').showModal()};$('telon').onclick=()=>tel('activer');$('teloff').onclick=()=>tel('couper');$('telclose').onclick=()=>$('teldlg').close();
+// Les liens s'ouvrent dans le navigateur habituel, même si l'estimateur est affiché ailleurs
+document.addEventListener('click',async e=>{
+  const a=e.target.closest?.('a[href^="https://"]');if(!a||!onMac)return;
+  e.preventDefault();
+  try{const r=await fetch('/ouvrir',{method:'POST',headers:{'X-Estimateur':'1'},body:a.href});if(!r.ok)throw 0;$('linkmsg').textContent='Page ouverte dans ton navigateur habituel.'}
+  catch{$('linkmsg').textContent='Le lien ne s\'est pas ouvert : relance l\'application.'}
+});
+if(web)setTimeout(()=>index('fr').catch(()=>{}),300);
+if(location.protocol==='file:'){$('linkmsg').textContent='Ouvre l\'estimateur avec l\'application : ici, la cote française est absente et Cardmarket peut bloquer les liens.';$('linkmsg').className='bad'}
+settings();renderHist();index('fr').catch(()=>{});
+</script></body></html>

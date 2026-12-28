@@ -1,0 +1,10 @@
+{
+  "name": "Estimateur Pokémon",
+  "short_name": "Estimateur",
+  "lang": "fr",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#101a33",
+  "theme_color": "#101a33",
+  "icons": [{ "src": "/icone.png", "sizes": "512x512", "type": "image/png" }]
+}
