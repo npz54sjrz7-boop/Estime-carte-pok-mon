@@ -1,5 +1,5 @@
 // Onglet « Vraie ? » : scan guidé, comparaisons automatiques, score.
-import { TYPES, SCAN, ETAPES, MESURES, GRADEURS, motif, ancienne, copie } from '/controles.mjs';
+import { TYPES, SCAN, ETAPES, MESURES, GRADEURS, motif, ancienne, copie, collage } from '/controles.mjs';
 import * as A from '/analyse.mjs';
 import { scanner, possible } from '/scanner.mjs';
 let U, box, S, R = {}, etat = '', erreur = '', choix = null, run = 0; const { round } = Math;
@@ -9,9 +9,12 @@ const garder = () => { try { localStorage.setItem('pk-ver', JSON.stringify(S)); 
 const insec = t => typeof t === 'string' ? t.replace(/ ([?!:;%»])/g, '\u00a0$1').replace(/« /g, '«\u00a0') : t;
 const el = (t, x, a) => U.el(t, insec(x), a), bt = (t, c, f) => { const b = el('button', t, { type: 'button', className: c || '' }); b.onclick = f; return b; };
 const nu = t => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
-const attendu = () => { const c = S.carte, v = c?.variants || {}, r = c?.rarity || ''; if (!c) return []; if (/ultra|illustration|secr|hyper|full|magnifique|arc|dor|double|vmax|vstar|gx|\bex\b/i.test(r + ' ' + c.nom)) return ['partout', 'dessin', 'reste']; const o = []; if (v.normal) o.push('aucun'); if (v.holo) o.push('dessin'); if (v.reverse) { o.push('reste'); if (/^(sv|me)/.test(c.id) && !o.includes('aucun')) o.push('aucun'); } return o; };
-const cx = () => { const a = attendu(); return { copie: !!alerte(), ancienne: ancienne(S.carte?.id), brillante: !(a.length === 1 && a[0] === 'aucun'), motif: S.carte ? motif(S.carte.id) : '' }; };
-const alerte = () => S.carte && copie(S.carte.id, /sp[ée]ciale|magnifique|hyper|secr|ultra/i.test(S.carte.rarity || ''));
+const attendu = () => { const c = S.carte, v = c?.variants || {}, r = c?.rarity || ''; if (!c) return []; if (/☆|★/.test(c.nom)) return ['dessin']; if (/ultra|illustration|secr|hyper|full|magnifique|arc|dor|double|vmax|vstar|gx|\bex\b/i.test(r + ' ' + c.nom)) return ['partout', 'dessin', 'reste']; const o = []; if (v.normal) o.push('aucun'); if (v.holo) o.push('dessin'); if (v.reverse) { o.push(/^ex([5-9]|1\d)-/.test(c.id) ? 'dessin' : 'reste'); /* Bloc EX : dès ex5, le reverse brille dans le dessin */ if (/^(sv|me)/.test(c.id) && !o.includes('aucun')) o.push('aucun'); } return o; };
+const cx = () => { const a = attendu(); return { copie: !!alerte(), collage: collage(S.carte), ancienne: ancienne(S.carte?.id), brillante: !(a.length === 1 && a[0] === 'aucun'), motif: S.carte ? motif(S.carte.id) : '' }; };
+// Nouvelles copies signalées depuis la dernière version : relues à chaque ouverture, sans mise à jour de l'appli
+let veille = { alertes: [] }; fetch('veille.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(v => { if (Array.isArray(v?.alertes)) veille = v; }).catch(() => {});
+const signalee = id => { const a = veille.alertes.find(x => x && Array.isArray(x.ids) && x.ids.includes(id) && typeof x.t === 'string'); return a && { t: a.t, l: Array.isArray(a.l) ? a.l.filter(x => typeof x === 'string').slice(0, 5) : [] }; };
+const alerte = () => S.carte && (signalee(S.carte.id) || copie(S.carte.id, /sp[ée]ciale|magnifique|hyper|secr|ultra/i.test(S.carte.rarity || ''), collage(S.carte)));
 const poser = (id, v, txt) => { S.rep[id] = { v, txt }; };
 const refs = () => { try { return JSON.parse(localStorage.getItem('pk-ref') || '{}'); } catch { return {}; } }, cleRef = () => S.carte.id.replace(/-[^-]*$/, '') + ':' + (S.reflet?.ou || '');
 
@@ -37,9 +40,9 @@ function tete(n) {
     s.append(el('h2', 'Vraie ou fausse ?'), el('p', 'Filme la carte en suivant les instructions. L\'appli compare tout toute seule.')); const t = el('div', null, { className: 'vft2', role: 'group' }); t.setAttribute('aria-label', 'Type de carte'); for (const [k, nom] of TYPES) { const b = bt(nom, '', () => { S = { ...vierge(k), carte: S.carte }; garder(); dessiner(); }); b.setAttribute('aria-pressed', S.type === k); t.append(b); } s.append(t);
     if (possible() && U.web) s.append(bt('Lancer le scan', 'sun vfgo', () => lancer())); else s.append(el('p', 'Le scan se fait avec l\'appli sur ton téléphone : il faut une bonne caméra.')); if (S.fait) erreur ||= 'Le scan n\'a rien donné d\'exploitable. Recommence sur un fond uni, avec plus de lumière.'; if (erreur) s.append(Object.assign(el('p', erreur, { className: 'vferr' }), { role: 'alert' })); return s;
   }
-  const h = el('div', null, { className: 'vfsc' }), v = el('p', n.titre, { className: 'vft' }); v.setAttribute('role', 'status'); const peu = n.couv < 35 && !n.doutes.length; h.append(el('strong', peu ? '?' : n.score + ' %'), v); const j = el('div', null, { className: 'vfj' }), i = el('i'); i.style.width = (peu ? 0 : n.score) + '%'; j.append(i); j.setAttribute('aria-hidden', 'true'); s.append(h, j);
-  const m = [...n.doutes.map(([k]) => (S.rep[k.id].v ? 'Doute : ' : 'Anomalie : ') + S.rep[k.id].txt), ...n.manque.map(k => 'Pas vérifié : ' + k.t.toLowerCase() + '.')]; if (m.length) { const u = el('ul'); m.slice(0, 5).forEach(x => u.append(el('li', x))); s.append(u); }
-  s.append(el('p', `${n.couv} % des comparaisons ont pu être faites. Maximum possible : ${n.max} %.`, { className: 'vfmax' })); if (erreur) s.append(el('p', erreur, { className: 'vferr' }));
+  const h = el('div', null, { className: 'vfsc' }), v = el('p', n.titre, { className: 'vft' }); v.setAttribute('role', 'status'); const peu = n.ton === 'vide', faux = n.score < 50; h.append(el('strong', peu ? '?' : (faux ? 100 - n.score : n.score) + ' %'), v); const j = el('div', null, { className: 'vfj' }), i = el('i'); i.style.width = (peu ? 0 : faux ? 100 - n.score : n.score) + '%'; j.append(i); j.setAttribute('aria-hidden', 'true'); s.append(h, j);
+  const m = [...n.doutes.map(([k]) => (S.rep[k.id].v ? 'À surveiller : ' : 'Anomalie : ') + S.rep[k.id].txt), ...n.manque.map(k => 'À refaire pour affiner : ' + k.t[0].toLowerCase() + k.t.slice(1) + '.')]; if (m.length) { const u = el('ul'); m.slice(0, 5).forEach(x => u.append(el('li', x))); s.append(u); }
+  s.append(el('p', `Estimation, pas une garantie. ${n.couv} % des comparaisons ont pu être faites.`, { className: 'vfmax' })); if (erreur) s.append(el('p', erreur, { className: 'vferr' }));
   const b = el('div', null, { className: 'bar' }); if (possible() && U.web) b.append(bt('Refaire le scan', 'sun', () => lancer())); b.append(bt('Autre carte', '', () => { S = vierge(S.type); R = {}; run++; erreur = ''; garder(); dessiner(); scrollTo(0, 0); })); s.append(b); return s;
 }
 const PHOTO = { id: 'recto', recto: 'recto', dos: 'dos', loupe: 'texte', reflets: 'reflet', matiere: 'tranche', etiq: 'qr', sachet: 'sachet' };
@@ -66,15 +69,16 @@ function limites() {
 }
 
 // ---------- Scan et comparaisons ----------
+let rd; const refDos = () => rd ??= image(DOS).then(r => { if (!r) rd = null; return r && toileDe(r.b); });
 async function lancer(seul) {
-  erreur = ''; let p; try { p = await scanner(seul || SCAN[S.type].map(e => ({ ...e })), { el, lireQR: A.lireQR }); } catch (x) { erreur = x.message; return dessiner(); }
+  erreur = ''; let p; try { p = await scanner(seul || SCAN[S.type].map(e => ({ ...e })), { el, lireQR: A.lireQR, dos: await refDos() }); } catch (x) { erreur = x.message; return dessiner(); }
   if (!p) return; if (!Object.keys(p).length) { erreur = 'Aucune étape n\'a été filmée.'; return dessiner(); }
   if (!seul) { const c = S.carte, t = S.type; S = { ...vierge(t), carte: c, choisie: !!c }; R = {}; } S.gardee = false; analyser(p); scrollTo(0, 0);
 }
 const dire = t => { etat = t; dessiner(); return A.pause(); };
 async function image(urls) { for (const u of urls) try { const q = await fetch(u, { cache: 'force-cache', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(15000) }), b = await q.blob(); if (/^image/.test(b.type)) return { b: await createImageBitmap(b), u }; } catch {} return null; }
 const toileDe = b => { const c = document.createElement('canvas'); c.width = b.width; c.height = b.height; c.getContext('2d').drawImage(b, 0, 0); return c; };
-let clair; // dernier recto redressé, pour suivre la carte pendant les reflets
+let clair, clairDos; // dernier recto redressé, pour suivre la carte pendant les reflets
 async function analyser(p) {
   const me = ++run, slab = S.type === 'gradee' ? { l: .6, cy: .56 } : undefined;
   try {
@@ -84,6 +88,7 @@ async function analyser(p) {
       if (S.carte) { const m = vu.find(x => x.id === S.carte.id); poser('existe', m && m.s > .6 ? 1 : S.choisie && vu[0]?.s > .8 && !m ? .5 : null, m && m.s > .6 ? `c'est bien l'illustration de ${S.carte.nom}, ${S.carte.serie}.` : 'illustration différente ou difficile à reconnaître.'); await dire('Je compare le recto à l\'original…'); await recto(p.recto, slab); }
     }
     if (me !== run) return; if (p.dos) { await dire('Je compare le dos à un vrai dos…'); await dos(p.dos); }
+    if (p.dosreflet) { await dire('Je regarde le verso en mouvement…'); await dosReflet(p.dosreflet); }
     if (p.reflet && S.carte) { await dire('Je compare les reflets…'); await reflet(p.reflet, slab); }
     if (p.texte) { await dire('Je regarde l\'impression…'); await loupe(p.texte); }
     if (p.tranche) laTranche(p.tranche);
@@ -91,18 +96,20 @@ async function analyser(p) {
     if (p.sachet) { await dire('Je lis le sachet…'); await sachet(p.sachet); }
     if (p.etiquette) { await dire('Je lis l\'étiquette…'); await etiquette(p.etiquette); }
     if (p.qr || p.qrtexte) { await dire('Je lis le QR code…'); let t = p.qrtexte; for (const c of t ? [] : p.qr) if ((t = await A.lireQR(c).catch(() => null))) break; leQR(t); }
-  } catch { erreur = 'Une comparaison a échoué. Vérifie ta connexion, puis recommence.'; }
+  } catch (e) { console.error('comparaison', e); erreur = 'Une comparaison a échoué. Vérifie ta connexion, puis recommence.'; }
   if (me !== run) return; etat = ''; S.fait = true; garder(); dessiner();
 }
 // Cale les images sur une référence et garde ce qu'elles ont toutes en commun : un reflet ou un flou isolé ne compte pas
 async function caler(images, ref, ou) { const T = toileDe(ref), o = []; for (const c of images.slice(0, 3)) { const k = A.chercher(c, T, ou); if (k.e < .3) continue; const s = await A.superposer(c, k.H, ref), l = A.lireSuperposition(s); if (l.ok) o.push({ c, s, l }); if (o.length === 2 || o[0]?.l.part < .06) break; } if (!o.length) return null; o.sort((a, b) => a.l.part - b.l.part); return { ...o[0], n: o.length }; }
 // Seuils réglés sur 138 vraies photos de dos et une trentaine de rectos (vrais et faux) : une vraie carte montre jusqu'à 8 % d'écarts, une copie courante 24 %
+// Recto : les vraies photos montrent jusqu'à 18 % d'écarts, et les faux en ont peu. Il ne peut donc ni accuser fort, ni beaucoup rassurer.
+const jugeRecto = l => l.part > .4 ? null : l.part > .22 ? .5 : l.part < .1 && l.zones < .2 ? 1 : null;
 const juge = l => l.part > .3 ? null : l.part > .2 ? 0 : l.part > .12 ? .5 : l.part < .09 && l.zones < .15 ? 1 : null;
 async function recto(im, ou) {
   const ref = await image(U.imgUrls(S.carte, true)); if (!ref) return poser('miseenpage', null, 'image officielle indisponible pour cette carte.');
   const k = await caler(im, ref.b, ou); if (!k) return poser('miseenpage', null, 'superposition impossible : trop de reflets, d\'angle, ou un fond chargé.');
   const net = A.vueNette(k.c, k.s.H), fr = S.carte.lang !== 'fr' || /\/fr\//.test(ref.u); clair = k; S.fin = k.s.fin; R.recto = comparer(net, ref.b, [...k.l.decale, ...k.l.differe], 'Officielle');
-  if (!fr) poser('miseenpage', null, 'l\'image officielle française n\'est pas disponible.'); else { const v = juge(k.l); poser('miseenpage', v, v === 1 ? 'tout tombe au même endroit que sur l\'image officielle. Les bonnes copies y arrivent aussi.' : v == null ? 'écarts pas assez nets pour conclure. Refais le recto bien à plat.' : `textes ou cadres décalés de plus de 0,7 mm sur ${round(k.l.part * 100)} % de la carte.`); }
+  if (!fr) poser('miseenpage', null, 'l\'image officielle française n\'est pas disponible.'); else { const v = jugeRecto(k.l); poser('miseenpage', v, v === 1 ? 'tout tombe au même endroit que sur l\'image officielle. Les bonnes copies y arrivent aussi.' : v == null ? 'écarts pas assez nets pour conclure. Refais le recto bien à plat.' : `textes ou cadres décalés de plus de 0,7 mm sur ${round(k.l.part * 100)} % de la carte.`); }
   const dE = A.couleur(k.s, true); poser('couleurs', dE < 9 ? 1 : null, dE < 9 ? 'proches de l\'image officielle.' : 'différentes, mais ta lumière peut l\'expliquer.');
   if (!fr) return poser('texte', null, 'pas d\'image française pour comparer.');
   lecture = createImageBitmap(net).then(b => U.ocr(b, 'tout')).catch(() => []).then(l => comparerTexte(l.map(x => nu(x.texte))));
@@ -112,12 +119,12 @@ let lecture;
 function comparerTexte(lignes) {
   if (lignes.length < 4) return poser('texte', null, 'texte illisible sur la vidéo.');
   const colle = lignes.join(''), C = S.carte, dedans = t => { const m = nu(t); if (!m || colle.includes(m)) return true; if (m.length < 6) return false; const tol = Math.max(1, m.length / 6 | 0); return lignes.some(z => { for (let i = 0; i + m.length - tol <= z.length; i++) if (U.dist(m, z.slice(i, i + m.length), tol) <= tol) return true; return false; }); };
-  const att = [[C.nom.replace(/ (ex|gx|v|vmax|vstar)$/i, ''), 'nom'], ...(C.hp ? [[C.hp, 'PV']] : []), ...C.attaques.map(a => [a.n, 'attaque'])].filter(([t]) => t), rate = att.filter(([t]) => !dedans(t)); poser('texte', !rate.length && att.length > 1 ? 1 : rate.length > 1 && rate.length >= att.length / 2 && lignes.length > 9 ? .5 : null, rate.length ? `je n'ai pas retrouvé : ${rate.map(([t, q]) => `${q} « ${t} »`).slice(0, 3).join(', ')}.` : 'nom, PV et attaques lus et conformes.');
+  const att = [[C.nom.replace(/ (ex|gx|v|vmax|vstar)$/i, ''), 'nom'], ...(C.hp ? [[C.hp, 'PV']] : []), ...C.attaques.map(a => [a.n, 'attaque'])].filter(([t]) => t), rate = att.filter(([t]) => !dedans(t)); poser('texte', !rate.length && att.length > 1 ? 1 : null, rate.length ? `je n'ai pas retrouvé : ${rate.map(([t, q]) => `${q} « ${t} »`).slice(0, 3).join(', ')}.` : 'nom, PV et attaques lus et conformes.');
 }
 async function dos(im) {
   const ref = await image(DOS); if (!ref) return poser('dosforme', null, 'image de référence du dos indisponible.'); const k = await caler(im, ref.b);
-  if (!k) { poser('verso', S.carte?.lang === 'ja' ? null : .5, 'je ne reconnais pas le dos habituel des cartes françaises. Refais cette étape avant de conclure.'); return poser('dosforme', null, 'superposition impossible.'); }
-  poser('verso', 1, 'c\'est bien le dos international.'); const vd = A.vueNette(k.c, k.s.H), T = A.teintesDos(vd), net = T.gris > 45 && T.gris < 235; poser('dosbleu', !net ? null : T.bleu > .62 && T.rouge < .34 ? .5 : T.bleu < .54 && T.rouge > .35 ? 1 : null, !net ? 'lumière trop faible ou trop forte pour juger les couleurs.' : T.bleu > .62 && T.rouge < .34 ? 'bleu du bord trop vif et rouge trop pur par rapport à un vrai dos. C\'est le défaut typique des bonnes copies.' : T.bleu < .54 && T.rouge > .35 ? 'bleu et rouge conformes à un vrai dos.' : 'couleurs entre les deux : refais le dos à la lumière du jour.');
+  if (!k) { poser('verso', null, 'dos pas assez lisible. Refais cette étape.'); return poser('dosforme', null, 'superposition impossible.'); }
+  poser('verso', 1, 'c\'est bien le dos international.'); const vd = A.vueNette(k.c, k.s.H), T = A.teintesDos(vd), net = !T.brule && T.gris > 45 && T.gris < 240; clairDos = vd; poser('dosbleu', !net ? null : T.bleu > .62 && T.rouge < .34 ? .5 : T.bleu < .54 && T.rouge > .35 ? 1 : null, !net ? 'lumière trop faible ou trop forte pour juger les couleurs.' : T.bleu > .62 && T.rouge < .34 ? 'bleu du bord trop vif et rouge trop pur par rapport à un vrai dos. C\'est le défaut typique des bonnes copies.' : T.bleu < .54 && T.rouge > .35 ? 'bleu et rouge conformes à un vrai dos.' : 'couleurs entre les deux : refais le dos à la lumière du jour.');
   R.dos = comparer(vd, ref.b, [...k.l.decale, ...k.l.differe], 'Vrai dos'); const v = juge(k.l), mou = S.fin && k.s.fin < S.fin * .5; poser('dosforme', v !== 1 ? v : mou ? .5 : 1, v === 0 || v === .5 ? `dessin décalé par rapport à un vrai dos sur ${round(k.l.part * 100)} % de la surface.` : v == null ? 'écarts pas assez nets pour conclure. Refais le dos bien à plat.' : mou ? 'dessin du dos nettement plus flou que le recto.' : 'même dessin qu\'un vrai dos, bien net.');
 }
 const LIEU = { partout: 'sur toute la carte', dessin: 'sur l\'illustration', reste: 'autour de l\'illustration', aucun: 'nulle part' };
@@ -125,16 +132,24 @@ async function reflet(im, ou) {
   if (!clair) return poser('zone', null, 'refais d\'abord le recto.'); const moi = A.vueNette(clair.c, clair.s.H), k = A.chercher(im[0], moi, ou); const r = await A.reflets(im, moi, k.H); if (!r.ok) { delete S.reflet; return poser('zone', null, 'j\'ai perdu la carte pendant le mouvement. Bouge plus doucement.'); }
   S.reflet = { ou: r.ou, signe: r.signe }; const film = el('div', null, { className: 'vffilm' }); film.append(r.carte, ...r.vues); R.reflets = [film, el('p', 'En jaune : là où les couleurs changent avec l\'angle.', { className: 'mut' })];
   const a = attendu(), t = a.map(x => LIEU[x]).join(' ou '), full = a.includes('partout'); if (!a.length) poser('zone', null, 'version inconnue au catalogue.'); else if (!r.ou) poser('zone', null, `reflets trop faibles ou trop mélangés pour conclure. Attendu : ${t}.`);
-  else if (a.includes(r.ou)) poser('zone', 1, `${r.ou === 'aucun' ? 'pas de reflet coloré' : 'couleurs qui bougent ' + LIEU[r.ou]}, comme sur l'original.`); else if (r.ou === 'aucun') poser('zone', full ? .5 : null, `aucun reflet coloré vu. Attendu : ${full ? 'une carte brillante' : t}. Refais-le avec le flash.`); else poser('zone', .5, `reflets ${LIEU[r.ou]}, alors qu'on attend : ${t}.`);
+  else if (a.includes(r.ou)) poser('zone', 1, `${r.ou === 'aucun' ? 'pas de reflet coloré' : 'couleurs qui bougent ' + LIEU[r.ou]}, comme sur l'original.`); else if (r.ou === 'aucun') poser('zone', full ? .5 : null, `aucun reflet coloré vu. Attendu : ${full ? 'une carte brillante' : t}. Refais-le avec le flash.`); else if (r.ou === 'partout' && /☆|★/.test(S.carte.nom)) poser('zone', .5, 'ça brille sur toute la carte. Sur une vraie ☆, seul le dessin brille : c\'est ce que fait un autocollant holo collé dessus.');
+  else poser('zone', a.length === 1 && a[0] === 'aucun' && r.ou === 'partout' ? .5 : null, `reflets ${LIEU[r.ou]}, alors qu'on attend : ${t}.`);
   const l = refs()[cleRef()] || []; if (!r.ou || r.ou === 'aucun') return poser('motif', null, 'pas de motif à comparer.'); if (!l.length) return poser('motif', null, 'aucune vraie carte de cette série dans tes références.' + (cx().motif ? ' ' + cx().motif.replace(/ Compare quand même.*$/, '') : ''));
   const d = Math.min(...l.map(x => A.ecartSigne(x, r.signe))); poser('motif', d < .22 ? 1 : d > .5 ? .5 : null, d < .22 ? 'même type de motif que ta vraie carte de référence.' : d > .5 ? 'motif différent de ta vraie carte de référence.' : 'motif proche de ta référence, sans certitude.');
 }
+async function dosReflet(im) {
+  let moi = clairDos; if (!moi) { const r = await image(DOS); if (!r) return; moi = toileDe(r.b); } const r = await A.reflets(im, moi, A.chercher(im[0], moi).H); if (!r.ok) return poser('dosbrille', null, 'j\'ai perdu le dos pendant le mouvement.');
+  poser('dosbrille', r.ou === 'partout' ? .5 : r.ou === 'aucun' ? 1 : null, r.ou === 'partout' ? 'le dos renvoie des couleurs partout, un vrai dos ne le fait pas.' : r.ou === 'aucun' ? 'pas de reflet coloré, comme sur un vrai dos.' : 'reflets trop mélangés pour conclure.'); const f = el('div', null, { className: 'vffilm' }); f.append(r.carte, ...r.vues); (R.dos ??= []).push(f);
+}
 async function loupe(im) {
-  const l = im.map(A.noirPlein).filter(x => x?.net && x.n > 700).sort((a, b) => b.n - a.n)[0], plein = l && l.ecart < 12 && l.teinte < 28 && l.n > 1500, points = l && l.ecart > 22 && l.teinte > 25;
+  const l = im.map(A.noirPlein).filter(x => x?.net && x.n > 700).sort((a, b) => b.n - a.n)[0], plein = l && l.ecart < 12 && l.teinte < 28 && l.n > 1500, points = l && im.map(A.noirPlein).filter(x => x?.net && x.n > 700 && x.ecart > 26 && x.teinte > 30).length > 1; // vu sur deux images au moins
   poser('noir', plein ? 1 : points ? .5 : null, !l ? 'lettres trop petites ou floues sur la vidéo : approche-toi plus.' : plein ? 'noir plein, sans points.' : points ? 'l\'intérieur des lettres semble fait de points.' : 'pas assez net pour trancher.');
   if (!cx().ancienne) return; const t = await A.trame(im[0]); poser('bord', !t.ok ? null : t.trame ? .5 : t.uni ? 1 : null, !t.ok ? 'pas assez net.' : t.trame ? 'points d\'impression dans une zone qui devrait être unie.' : t.uni ? 'couleur unie, sans points.' : 'pas assez net pour trancher.');
 }
-function laTranche(im) { const l = im.map(A.tranche).filter(t => t?.ok).sort((a, b) => b.creux - a.creux)[0]; poser('tranche', l && l.creux > 18 ? 1 : null, !l ? 'tranche trop fine ou floue sur la vidéo.' : l.creux > 18 ? 'ligne sombre au milieu, comme sur une vraie.' : 'je ne vois pas la ligne sombre du milieu. La caméra ne suffit pas pour conclure.'); }
+function laTranche(im) { const T = im.map(A.tranche).filter(t => t?.ok), l = [...T].sort((a, b) => b.creux - a.creux)[0];
+  // Il faut que deux images au moins disent la même chose, et assez de détail pour séparer les couches
+  const F = T.filter(t => t.e >= 14 && t.traits), louche = F.filter(t => t.traits > 1 || t.pos < .3 || t.pos > .7).length, bon = F.filter(t => t.traits === 1 && t.pos > .38 && t.pos < .62).length;
+  poser('couche', louche > 1 ? .5 : bon > 1 && !louche ? 1 : null, louche > 1 ? 'je vois une couche en plus ou un trait sombre décalé : peut-être un faux recto collé sur une vraie carte.' : bon > 1 && !louche ? 'un seul trait sombre, bien au milieu.' : 'tranche pas assez nette pour compter les couches. Approche-toi encore.'); poser('tranche', l && l.creux > 18 ? 1 : null, !l ? 'tranche trop fine ou floue sur la vidéo.' : l.creux > 18 ? 'ligne sombre au milieu, comme sur une vraie.' : 'je ne vois pas la ligne sombre du milieu. La caméra ne suffit pas pour conclure.'); }
 async function sachet(im) {
   const t = (await U.ocr(await createImageBitmap(im[0]), 'tout').catch(() => [])).map(l => l.texte).join(' '), v = document.createElement('canvas'), k = 440 / im[0].width; v.width = 440; v.height = im[0].height * k; v.getContext('2d').drawImage(im[0], 0, 0, v.width, v.height); v.className = 'vfsac'; R.sachet = [v];
   const fr = /\bFR\b/.test(t), code = /\d{8,}/.test(t.replace(/\s/g, '')); poser('sachet', code && (fr || S.carte?.id !== 'svp-085') ? 1 : null, t.length < 6 ? 'je n\'arrive pas à lire le carton.' : `${code ? 'code-barres lu' : 'code-barres pas lu'}${S.carte?.id === 'svp-085' ? fr ? ', « FR » présent' : ', « FR » pas trouvé : regarde dans l\'onglet du logo de tri' : ''}. Un bon sachet ne prouve pas que la carte est vraie.`);

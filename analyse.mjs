@@ -18,26 +18,27 @@ export function noter(type, x, rep) {
       const v = rep[k.id]?.v, F = A.fam[k.f] ??= { plus: 0, sur: 0, moins: 0 }, ess = k.ess; F.sur += k.c; t += k.c;
       if (v == null) { if (ess) manque.push(k); continue; }
       n += k.c; s += k.c * v; A.vus++;
-      if (v === 1) F.plus += k.c; else { F.moins += k.c * (v ? .32 : .95); doutes.push([k, v]); }
+      // Proxy collé sur une vraie carte : dos et cœur sombre sont authentiques, ils ne rassurent presque plus
+      if (v === 1) F.plus += k.c * (x.collage && ['verso', 'dosforme', 'dosbleu', 'dosbrille', 'tranche'].includes(k.id) ? .25 : 1); else { F.moins += k.c * (v ? .32 : .95); doutes.push([k, v]); }
       if (v < 1) A.plaf = Math.min(A.plaf, v ? k.gd || 80 : 60); // un doute ou une anomalie se voit toujours dans le score
       if (v === 0 && k.g) { A.plaf = Math.min(A.plaf, k.g); graves.push(k); }
     }
     fait += n; tout += t; return { nom: e.nom, cle: e.cle, ax: e.ax || 'A', l: e.l, pct: n ? Math.round(100 * s / n) : null, faits: e.l.filter(k => rep[k.id]?.v != null).length, coef: t };
   });
   // Sans gros plan net du texte noir, le contrôle le plus solide manque : pas de « très probablement authentique »
-  const max = type === 'nue' && rep.noir?.v == null || x.copie ? Math.min(80, MAX[type]) : MAX[type];
+  const max = x.collage && type === 'nue' ? rep.couche?.v === 1 ? 75 : 65 : type === 'nue' && rep.noir?.v == null || x.copie ? Math.min(80, MAX[type]) : MAX[type];
   for (const a in axes) { const A = axes[a]; for (const f in A.fam) { const F = A.fam[f]; A.L += (FAMILLES[f] || .5) * F.plus / F.sur - Math.min(5, F.moins); } A.score = A.vus ? Math.max(1, Math.round(Math.min(max, A.plaf, 100 / (1 + Math.exp(-A.L))))) : null; }
   // La modification ne compte que si on a regardé ; les autres axes manquants laissent le résultat non concluant
   const l = Object.entries(axes).filter(([, A]) => A.score != null), pire = l.sort((a, b) => a[1].score - b[1].score)[0], bas = l.filter(([a, A]) => a === 'A' || a !== 'M' || A.score < 50);
   const score = l.length ? Math.min(...(bas.length ? bas : l).map(([, A]) => A.score)) : null, couv = tout ? Math.round(100 * fait / tout) : 0, vide = Object.entries(axes).some(([a, A]) => A.score == null && a !== 'M');
   let ton, titre;
   if (score == null) { ton = 'vide'; titre = 'À toi de jouer'; }
-  else if (score < 30 && doutes.some(d => d[1] === 0)) { ton = 'faux'; titre = pire[0] === 'M' ? 'Probablement modifiée' : pire[0] === 'S' ? 'Probablement rouvert' : pire[0] === 'C' ? 'Ce n\'est sans doute pas la carte du certificat' : pire[0] === 'B' ? 'Boîtier très suspect' : graves.length ? 'Très probablement faux' : 'Probablement faux'; }
-  else if (doutes.some(d => d[1] === 0)) { ton = 'doute'; titre = 'Suspect : à faire expertiser'; }
-  else if (doutes.length) { ton = 'doute'; titre = score <= 40 ? 'Suspect : doute sérieux à confirmer' : 'Non concluant : un doute à lever'; }
-  else if (manque.length || couv < 60 || vide) { ton = 'doute'; titre = 'Non concluant : il manque des contrôles'; }
-  else if (score >= 82) { ton = 'vrai'; titre = 'Très probablement authentique'; }
-  else { ton = 'doute'; titre = x.copie ? 'Aucune anomalie vue, mais carte souvent bien copiée' : 'Aucune anomalie vue, sans certitude'; }
+  else {
+    // On tranche toujours, sauf si presque rien n'a pu être comparé
+    const faux = score < 50, sur = faux ? 100 - score : score, quoi = !faux ? 'vraie' : pire[0] === 'B' ? 'boîtier faux' : pire[0] === 'C' ? 'pas la carte du certificat' : 'fausse';
+    if (couv < 35 && !doutes.length) { ton = 'vide'; titre = 'Pas assez d\'images pour trancher'; }
+    else { ton = faux ? 'faux' : score >= 70 ? 'vrai' : 'doute'; titre = (sur >= 85 ? 'Très probablement ' : sur >= 70 ? 'Probablement ' : 'Plutôt ') + quoi; }
+  }
   return { score, couv, ton, titre, etapes, axes, graves, doutes, manque, max };
 }
 
@@ -123,8 +124,9 @@ export function couleur(s, libre) {
 
 // Teintes du dos, ramenées au gris de la Poké Ball pour effacer la lumière : [bleu du bord, pureté du rouge]
 export function teintesDos(c) {
-  const W = c.width, H = c.height, d = ctx(c).getImageData(0, 0, W, H).data, Z = (x0, y0, x1, y1) => { const m = [0, 0, 0]; let n = 0; for (let y = y0 * H | 0; y < y1 * H; y += 2) for (let x = x0 * W | 0; x < x1 * W; x += 2) { const k = (y * W + x) * 4; for (let i = 0; i < 3; i++) m[i] += d[k + i]; n++; } return m.map(v => v / n || 1); };
-  const g = Z(.45, .6, .6, .64), r = Z(.55, .36, .65, .4), a = Z(.012, .3, .035, .7), b = Z(.965, .3, .988, .7), G = (g[0] + g[1] + g[2]) / 3; return { gris: G, bleu: (a[2] + b[2]) / 2 / g[2], rouge: r[1] / r[0] / (g[1] / g[0]) };
+  let brule = false;
+  const W = c.width, H = c.height, d = ctx(c).getImageData(0, 0, W, H).data, Z = (x0, y0, x1, y1) => { const m = [0, 0, 0]; let n = 0, t = 0; for (let y = y0 * H | 0; y < y1 * H; y += 2) for (let x = x0 * W | 0; x < x1 * W; x += 2) { const k = (y * W + x) * 4; t++; if (d[k] + d[k + 1] + d[k + 2] > 735) continue; for (let i = 0; i < 3; i++) m[i] += d[k + i]; n++; } if (n < t * .3) brule = true; return m.map(v => v / n || 1); };
+  const g = Z(.45, .6, .6, .64), r = Z(.55, .36, .65, .4), a = Z(.012, .3, .035, .7), b = Z(.965, .3, .988, .7), G = (g[0] + g[1] + g[2]) / 3; return { brule, gris: G, bleu: (a[2] + b[2]) / 2 / g[2], rouge: r[1] / r[0] / (g[1] / g[0]) };
 }
 
 // Cartes posées sur un fond uni : renvoie leurs 4 coins, de gauche à droite
@@ -189,11 +191,11 @@ export async function reflets(images, moi, H0, avance = () => {}) {
   }
   if (F.length < 5) return { ok: false, n: F.length };
   // Même exposition partout, puis étendue des variations de teinte. Le minimum sur les voisins efface les petits défauts d'alignement.
-  const N = L * Ht, G = F.map(o => { const l = []; for (let i = 0; i < o.length; i += 44) l.push(o[i] + o[i + 1] + o[i + 2]); return 330 / (med(l) || 1); }), car = new Float32Array(N), tr = F.map(() => new Float32Array(N)), tb = F.map(() => new Float32Array(N));
-  F.forEach((o, n) => { const a = new Float32Array(N), b = new Float32Array(N); for (let i = 0; i < N; i++) { const s = o[i * 4] * G[n] + o[i * 4 + 1] * G[n] + o[i * 4 + 2] * G[n] + 60; a[i] = o[i * 4] * G[n] / s; b[i] = o[i * 4 + 2] * G[n] / s; } for (let y = 2; y < Ht - 2; y++) for (let x = 2; x < L - 2; x++) { let u = 0, v = 0; for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) { const p = (y + j) * L + x + i; u += a[p]; v += b[p]; } tr[n][y * L + x] = u / 25; tb[n][y * L + x] = v / 25; } });
+  const N = L * Ht, G = F.map(o => { const l = []; for (let i = 0; i < o.length; i += 44) l.push(o[i] + o[i + 1] + o[i + 2]); return 330 / (med(l) || 1); }), car = new Float32Array(N), tr = F.map(() => new Float32Array(N)), tb = F.map(() => new Float32Array(N)), brul = F.map(() => new Uint8Array(N));
+  F.forEach((o, n) => { const a = new Float32Array(N), b = new Float32Array(N); for (let i = 0; i < N; i++) { const s = o[i * 4] * G[n] + o[i * 4 + 1] * G[n] + o[i * 4 + 2] * G[n] + 60; a[i] = o[i * 4] * G[n] / s; b[i] = o[i * 4 + 2] * G[n] / s; } for (let y = 2; y < Ht - 2; y++) for (let x = 2; x < L - 2; x++) { let u = 0, v = 0, z = 0; for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) { const p = (y + j) * L + x + i; u += a[p]; v += b[p]; if (o[p * 4] > 236 || o[p * 4 + 1] > 236 || o[p * 4 + 2] > 236) z++; } if (z > 2) brul[n][y * L + x] = 1; tr[n][y * L + x] = u / 25; tb[n][y * L + x] = v / 25; } });
   // La teinte moyenne de chaque image est retirée : la balance des blancs du téléphone change en route
   for (const T of [tr, tb]) { const M = T.map(t => { let s = 0; for (const v of t) s += v; return s / N; }); T.forEach((t, n) => { for (let i = 0; i < N; i++) t[i] -= M[n]; }); }
-  for (let i = 0; i < N; i++) { const E = T => { const l = T.map(t => t[i]).sort((a, b) => a - b), k = l.length > 8 ? 1 : 0; return l[l.length - 1 - k] - l[k]; }; car[i] = Math.hypot(E(tr), E(tb)); }
+  for (let i = 0; i < N; i++) { const E = T => { const l = T.filter((_, n) => !brul[n][i]).map(t => t[i]).sort((a, b) => a - b); if (l.length < 5) return 0; const k = l.length > 8 ? 1 : 0; return l[l.length - 1 - k] - l[k]; }; car[i] = Math.hypot(E(tr), E(tb)); }
   const part = (x0, y0, x1, y1) => { let n = 0, t = 0; for (let y = y0 * Ht | 0; y < y1 * Ht; y++) for (let x = x0 * L | 0; x < x1 * L; x++) { t++; if (car[y * L + x] > .05) n++; } return n / t; };
   const c = toile(L, Ht), im = ctx(c).createImageData(L, Ht); for (let i = 0; i < N; i++) { const k = Math.min(1, car[i] / .14); im.data.set([20 + 235 * k, 20 + 192 * k, 30, 255], i * 4); } ctx(c).putImageData(im, 0, 0);
   const dessin = part(.12, .14, .88, .48), bas = part(.12, .56, .88, .9); return { ok: true, n: F.length, dessin, bas, ou: dessin > .4 && bas > .4 ? 'partout' : dessin > .4 && bas < .22 ? 'dessin' : bas > .4 && dessin < .22 ? 'reste' : dessin < .16 && bas < .16 ? 'aucun' : '', signe: signature(F, L, Ht, dessin >= bas), carte: c, vues };
@@ -224,7 +226,9 @@ export function tranche(c) {
   let sx = 0, sy = 0, xx = 0, xy = 0; for (const [x, y] of Q) { sx += x; sy += y; xx += x * x; xy += x * y; } const N = Q.length, m = (N * xy - sx * sy) / (N * xx - sx * sx), q = (sy - m * sx) / N, R = Math.min(60, h * .3 | 0), pr = new Float32Array(2 * R + 1);
   for (let k = -R; k <= R; k++) { let s = 0, n = 0; for (const [x] of Q) { const y = Math.round(m * x + q + k); if (y >= 0 && y < h) { s += g[y * w + x]; n++; } } pr[k + R] = n ? s / n : 0; }
   const fond = Math.min(...pr), top = Math.max(...pr), s = fond + (top - fond) * .5; let a = pr.findIndex(v => v > s), b = pr.length - 1 - [...pr].reverse().findIndex(v => v > s); const e = b - a; if (top - fond < 50 || e < 7 || e > R * 1.6) return { e, ok: false };
-  let bas = 1e9; for (let k = a + e * .25 | 0; k <= b - e * .25; k++) bas = Math.min(bas, pr[k]); const g1 = Math.max(...pr.slice(a, a + e * .4 + 1 | 0)), d1 = Math.max(...pr.slice(b - e * .4 | 0, b + 1)); return { ok: true, e, creux: Math.min(g1, d1) - bas };
+  let bas = 1e9; for (let k = a + e * .25 | 0; k <= b - e * .25; k++) bas = Math.min(bas, pr[k]); const g1 = Math.max(...pr.slice(a, a + e * .4 + 1 | 0)), d1 = Math.max(...pr.slice(b - e * .4 | 0, b + 1)); // Traits sombres pris entre deux couches claires : une vraie carte n'en a qu'un, au milieu
+  const cols = []; for (let i = a + 1; i < b; i++) { let g0 = 0, d0 = 0; for (let j = a; j < i; j++) g0 = Math.max(g0, pr[j]); for (let j = i + 1; j <= b; j++) d0 = Math.max(d0, pr[j]); if (Math.min(g0, d0) - pr[i] > 18) { if (cols.length && i - cols.at(-1).f === 1) cols.at(-1).f = i; else cols.push({ d: i, f: i }); } }
+  return { ok: true, e, creux: Math.min(g1, d1) - bas, traits: cols.length, pos: cols.length ? ((cols[0].d + cols[0].f) / 2 - a) / e : null };
 }
 
 // QR code du boîtier : contenu exact, sans l'ouvrir
