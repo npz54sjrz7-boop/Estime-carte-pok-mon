@@ -152,6 +152,8 @@ nav button{flex:1;flex-direction:column;gap:1px;padding:5px;font-size:.76rem;pos
 .cols{display:none}.lotline{grid-template-columns:58px 114px minmax(0,1fr) 44px;gap:8px 10px}.lotline .who{grid-column:2/4}.lotline .ico{grid-column:4;grid-row:1}.lotline .step{grid-column:1/3;grid-row:2}.lotline .pr{grid-column:3/5;grid-row:2}.lotline .sum{grid-column:1/-1;grid-row:3}.lotline .sum::before{content:'Total ';font-weight:400;color:var(--mut)}.lotline .sum.one{display:none}.lotline .lnk{grid-column:1/-1}.lnk a{flex:1 1 auto;justify-content:center}
 .histline{grid-template-columns:minmax(0,1fr) 44px;gap:4px 6px}.open{gap:4px 10px}.histline .ico{grid-column:2;grid-row:1}.histline .small{grid-column:1/-1;grid-row:2;margin-left:68px;justify-self:start}
 }
+.clvals{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0 0}.clvals div{background:#2b2b32;border-radius:16px;padding:11px 13px;min-width:0}.clvals span{display:block;font-size:.8rem;color:#c9c9d1}.clvals strong{display:block;font-size:1.22rem;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.clvals small{display:block;font-size:.74rem;color:#c9c9d1}.clinfo{margin:10px 0 0;font-size:.8rem;color:#c9c9d1}.cltete .clchoix{width:100%;margin:0 0 12px;font-weight:600;background-color:#fff;color:#17171c}.cltete .clrep{width:100%;margin-top:8px;background:none;border-color:#4a4a54;color:#fff}
+.cllegende .clprix{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}.cllegende .clprix.sans{color:var(--mut);font-weight:400}.clpv{display:block;text-align:center;font-size:1.3rem}.cldlg>.clliens{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}.clliens a{display:grid;place-items:center;text-align:center;min-height:48px;padding:6px 10px;border-radius:99px;background:var(--sun);color:#17171c;font-weight:600;font-size:.86rem;text-decoration:none}.cldlg label{display:block;margin:12px 0 4px;font-size:.86rem;color:var(--mut)}.cldlg label+input,.cldlg label+select{width:100%}.cldlg .clcase{display:flex;align-items:center;gap:12px;min-height:48px;font-size:1rem;color:var(--ink);font-weight:600}.clcase input{width:24px;height:24px;flex:none;accent-color:#17171c}
 .cltete{background:#17171c;color:#fff;border-radius:26px;padding:20px}.cltete h2{margin:0;font-size:1.25rem}.clchiffre{display:flex;align-items:baseline;gap:8px;margin:6px 0 8px}.clchiffre strong{font-size:2.6rem;line-height:1;color:var(--sun);font-variant-numeric:tabular-nums}.clchiffre span{color:#c9c9d1}
 .clbar{height:8px;border-radius:9px;background:#3a3a42;overflow:hidden}.clbar i{display:block;height:100%;background:var(--sun);border-radius:9px}.clfiltre{display:flex;gap:4px;background:#2b2b32;border-radius:20px;padding:4px;margin:16px 0 12px}.clfiltre button{flex:1;display:flex;flex-direction:column;align-items:center;gap:0;min-height:48px;padding:5px 2px;border:0;border-radius:16px;background:none;color:#d6d6dc;font-size:.82rem;line-height:1.25}.clfiltre button[aria-pressed=true]{background:#fff;color:#17171c}.clfiltre b{font-variant-numeric:tabular-nums}
 .cltete .main{width:100%;background:var(--sun);color:#17171c;border-color:var(--sun)}.clmsg,.clvide{padding:14px 18px;border-radius:18px;background:var(--warn);color:var(--wink);margin:12px 0}.claller{width:100%;margin:12px 0 0}
@@ -165,7 +167,7 @@ section.clbloc{background:none;box-shadow:none;border:0;padding:0;margin:22px 0 
 .climg.grand{width:min(56%,210px);margin:0 auto;border-radius:10px}.climg.grand img{border-radius:10px}.cletats{display:grid;grid-template-columns:1fr 1fr;gap:8px}.cletats button{min-height:46px;padding:8px;font-size:.88rem}.cldlg>.clq{font-weight:600;text-align:center}.cletats button:last-child{grid-column:1/-1}.cletats button[aria-pressed=true]{background:#17171c;color:#fff;border-color:#17171c}
 .clliste{margin-top:10px}.clligne{display:flex;align-items:center;gap:12px;width:100%;padding:8px 4px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;color:var(--ink);text-align:left;font-weight:400}.clligne .climg{width:44px;height:61px;aspect-ratio:auto;flex:none}.clligne>span:nth-child(2){flex:1;min-width:0;font-size:.88rem}.clligne>span:nth-child(2)>*{display:block}.clligne>span>span{color:var(--mut)}.clligne em{font-style:normal;font-weight:700}
 .clform label{display:block;margin-bottom:12px;font-size:.86rem;color:var(--mut)}.clform input,.clform select{width:100%;margin-top:4px}.clform .main{width:100%}
-@media(min-width:760px){.clgrille{grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:18px 14px;padding:18px}.cltete .main{width:auto}.clfiltre{max-width:460px}.claller{width:auto}}
+@media(min-width:760px){.clgrille{grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:18px 14px;padding:18px}.cltete .main{width:auto}.clfiltre{max-width:460px}.claller{width:auto}section.clbloc{scroll-margin-top:78px}}
 @media(max-width:699px){nav{left:8px!important;right:8px!important;padding:5px!important}nav button{padding:5px 0!important;font-size:.7rem!important}}
 </style>
 <meta name="theme-color" content="#f7f7f9">
@@ -214,9 +216,9 @@ section.clbloc{background:none;box-shadow:none;border:0;padding:0;margin:22px 0 
 
 <div id="v-lot" hidden><section id="lotnone" class="empty"><h2>Ton lot est vide</h2><p>Estime une carte, puis appuie sur « Ajouter au lot ». Le total et tes prix à proposer s'afficheront ici.</p><button type="button" class="main" id="lotgo">Estimer une carte</button></section>
 <div id="lotfull"><section class="price"><div class="tot"><div><p id="count"></p><div id="total" aria-live="polite"></div></div><div id="offers"></div></div></section>
-<section id="lotcards"><div class="head"><h2 class="rub">Cartes du lot</h2><button type="button" class="small" id="lotadd">Ajouter une carte</button></div><p id="lotwarn" class="alert"></p><div id="repbox" class="bar" hidden><button id="repbtn" type="button" class="small"></button></div>
+<section id="lotcards"><div class="head"><h2 class="rub">Cartes du lot</h2><button type="button" class="small" id="lotadd">Ajouter une carte</button></div><p id="lotwarn" class="alert"></p><p id="lotrange" class="mut" role="status"></p><div id="repbox" class="bar" hidden><button id="repbtn" type="button" class="small"></button></div>
 <div class="line lotline cols" aria-hidden="true"><span></span><span>Carte</span><span>Nombre</span><span>Prix unitaire</span><span class="sum">Total</span><span></span></div><div id="lotrows"></div>
-<div class="bar"><button id="lotpdf" class="sun" type="button">Créer le rapport PDF</button><button id="lotcopy" type="button">Copier le récapitulatif</button><button id="lotclear" type="button">Vider le lot</button></div></section></div></div>
+<div class="bar"><button id="lotpdf" class="sun" type="button">Créer le rapport PDF</button><button id="lotcol" type="button">Ajouter à la collection</button><button id="lotcopy" type="button">Copier le récapitulatif</button><button id="lotclear" type="button">Vider le lot</button></div></section></div></div>
 
 <div id="v-ver" hidden></div>
 <div id="v-col" hidden></div>
@@ -271,7 +273,7 @@ async function saveCarnet(){
   if(!carnet.ok)return;if(carnet.busy){carnet.again=true;return}
   carnet.busy=true;
   do{carnet.again=false;await null;
-    let ok=false;try{ok=(await fetch('/carnet',{method:'POST',headers:{'X-Estimateur':'1'},body:JSON.stringify({hist,lot,cfg})})).ok}catch{}
+    let ok=false;try{ok=(await fetch('/carnet',{method:'POST',headers:{'X-Estimateur':'1'},body:JSON.stringify({hist,lot,cfg,col:COL.lire()})})).ok}catch{}
     if(!ok)$('linkmsg').textContent='Enregistrement impossible : relance l\'application pour ne pas perdre ton historique.';
   }while(carnet.again);
   carnet.busy=false;
@@ -279,6 +281,7 @@ async function saveCarnet(){
 async function openCarnet(){
   try{const r=await fetch('/carnet');if(!r.ok)throw 0;const d=await r.json();
     if(Array.isArray(d.hist)){hist=[...hist.filter(h=>h===current),...d.hist.filter(h=>!current||h.date+h.carte!==current.date+current.carte)];lot=d.lot;cfg={c:{...DEFAULTS.c,...d.cfg?.c}}}
+    if(d.col&&typeof d.col==='object')COL.poser(d.col);
     carnet.ok=true;settings();renderLot();if(!$('v-hist').hidden)renderHist();saveCarnet();
   }catch{$('linkmsg').textContent='Ton historique n\'a pas pu être lu. Relance l\'application.'}
 }
@@ -447,7 +450,8 @@ let typing;const later=()=>{clearTimeout(typing);typing=setTimeout(search,250)};
 $('search').onsubmit=e=>{e.preventDefault();clearTimeout(typing);search()};
 $('q').oninput=$('num').oninput=later;$('lang').onchange=search;
 // Fiche complète d'une carte : cote française, bonne fiche Cardmarket et taux de change
-async function loadCard(id,lang){
+let taux;
+async function loadCard(id,lang,leger){
   const c=await get(lang+'/cards/'+encodeURIComponent(id));
   let fixed=null,failed=false,rate=0,crew=null;
   const num=number(c);
@@ -464,8 +468,8 @@ async function loadCard(id,lang){
         const y=l.length===1?l[0]:null;
         crew=y&&y.cote_eur>0?{eur:y.cote_eur,source:y.source_cote,detail:y.detail_source,date:y.date_cote,page:y.page,fr:/fran/i.test(y.source_cote)}:{err:y?'TCG Crew connaît cette carte mais ne publie pas de cote aujourd\'hui. Regarde les prix du moment ci-dessous.':'Cette carte n\'est pas couverte par TCG Crew (surtout des cartes à 10 € et plus).'};
       }catch{crew={panne:true,err:'TCG Crew ne répond pas pour le moment.'}}})(),
-    (async()=>{if(location.protocol==='file:')return;try{fixed=await cmProduct(c)}catch{failed=true}})(),
-    (async()=>{try{const x=await fetch('https://api.frankfurter.dev/v1/latest?base=USD&symbols=EUR');if(x.ok)rate=(await x.json()).rates.EUR}catch{}})()]);
+    (async()=>{if(leger||location.protocol==='file:')return;try{fixed=await cmProduct(c)}catch{failed=true}})(),
+    (async()=>{taux??=fetch('https://api.frankfurter.dev/v1/latest?base=USD&symbols=EUR').then(async x=>x.ok?(await x.json()).rates.EUR:0).catch(()=>0);rate=await taux;if(!rate)taux=null})()]);
   if(fixed)c.pricing={...c.pricing,cardmarket:fixed.data};
   return Object.assign(c,{cmSure:!!fixed?.sure,cmFailed:failed,rate,crew,lang});
 }
@@ -588,9 +592,18 @@ async function openVer(x){
   catch{$('v-ver').replaceChildren(el('p','Cet onglet n\'a pas pu se charger. Vérifie ta connexion, puis réessaie.',{className:'mut'}))}
 }
 const VER={el,web:!!document.documentElement.dataset.web,look:(...a)=>look(...a),ocr:(...a)=>ocr(...a),identifier,imgUrls,showImg,loadCard:(...a)=>loadCard(...a),dist};
+const COL={el,CONDS,eur,pct,cents,showImg,garde:null,coef:k=>cfg.c[k],liens:x=>lotLinks(x),
+  lire(){return this.garde??load('pk-col',null)},poser(c){this.garde=c;try{localStorage.setItem('pk-col',JSON.stringify(c))}catch{}},garder(c){this.garde=c;return store('pk-col',c)},
+  // Cote d'une carte, avec les mêmes règles que l'écran « Estimer ». b : cote Near Mint, r et rr : repères Cardmarket (carte, reverse), cm : fiche Cardmarket
+  async coter(id,lang,plein){const c=await loadCard(id,lang,!plein);if(c.crew?.panne)throw Error('cote');const s=autoSnap(c,'NM'),v=cmPrices(c,'rev');if(!plein&&lang==='fr'&&s.base>0&&!s.sur)return this.coter(id,lang,true);return {b:s.base,r:s.rep||0,rr:lang==='fr'&&s.rep&&v.length?cents(quantile(v,.5)):0,h:lang==='fr'&&s.base>0&&!s.sur?1:0,cm:plein?s.cm:0,f:plein?1:0,d:Date.now()}}};
+async function rangerLot(l,scan){
+  if(!l.length)return;try{const m=await import('/collection.mjs');await m.proposer(l,COL,scan,t=>{$('lotmsg').textContent=t;$('lotrange').textContent=t})}
+  catch{$('lotrange').textContent='La collection n\'a pas pu s\'ouvrir. Vérifie ta connexion, puis réessaie.'}
+}
+$('lotcol').onclick=()=>rangerLot(lot,false);
 async function openCol(){
   go('col');if(!$('v-col').childElementCount)$('v-col').append(el('p','Chargement…',{className:'mut'}));
-  try{await (await import('/collection.mjs')).monter($('v-col'),{el,CONDS});scrollTo(0,0)}catch{rate()}
+  try{await (await import('/collection.mjs')).monter($('v-col'),COL);scrollTo(0,0)}catch{rate()}
   function rate(){$('v-col').replaceChildren(el('p','Le classeur n\'a pas pu se charger. Vérifie ta connexion, puis réessaie.',{className:'mut'}))}
 }
 $('t-col').onclick=()=>openCol();if(location.hash.startsWith('#col='))openCol();
@@ -917,7 +930,7 @@ function liveLast(again){
   const who=el('div',null,{className:'who'}),plus=el('button','+1',{type:'button'}),del=el('button','Retirer',{type:'button'});
   who.append(el('strong',title(x)+(x.nb>1?` × ${x.nb}`:'')),el('span',`${under(x)}, ${x.etat}. `+(x.attente?'Estimation…':x.prix>0?eur(x.prix)+(x.k<1?' (calculé)':''):x.rep>0?`Pas de cote, repère ${eur(x.rep)}`:'Pas de cote')+(again?' Déjà dans le lot.':'')));
   plus.setAttribute('aria-label','Ajouter un autre exemplaire de '+title(x));
-  plus.onclick=()=>{const e=$('lvetat').value;if(x.etat===e){x.nb++;keepLot();renderLot();liveLast(false);liveSum()}else liveAdd(x,x.lang,true)};
+  plus.onclick=()=>{const e=$('lvetat').value;if(x.etat===e){x.nb++;live.neuf.add(x);keepLot();renderLot();liveLast(false);liveSum()}else liveAdd(x,x.lang,true)};
   del.onclick=()=>{if(x.nb>1)x.nb--;else{lot=lot.filter(z=>z!==x);live.seen.delete(key(x.id,x.lang));live.last=null;live.skip=live.sig;live.ban=key(x.id,x.lang);hint('Carte retirée. Passe à la suivante.')}keepLot();renderLot();liveLast(false);liveSum()};
   box.replaceChildren(thumb(x),who,plus,del);
 }
@@ -929,7 +942,7 @@ function liveAdd(c,lang,copy){
   const s=copy?null:live.asking&&live.shot||{c:copyOf(lvC),vu:live.vu||[]};live.shot=null;
   const x=copy?{...c}:{num:label(c.c.localId,c.sid,c.off),variant:'normal',id:c.c.id,lang,image:c.c.image,localId:c.c.localId,nom:c.c.name,sous:[c.setName,label(c.c.localId,c.sid,c.off),lang.toUpperCase()].join(', ')};
   Object.assign(x,{carte:x.nom+', '+x.sous,etat:$('lvetat').value,prix:0,conf:'',base:0,k:1,main:false,nb:1,attente:true});
-  lot.push(x);live.seen.set(key(x.id,lang),x);live.last=x;live.skip=live.sig;live.typed=live.asking;live.added++;livePick(null);
+  lot.push(x);live.seen.set(key(x.id,lang),x);live.last=x;live.skip=live.sig;live.typed=live.asking;live.added++;live.neuf.add(x);livePick(null);
   if(s)keepShot(x,s.c,(s.vu.find(y=>y.id===x.id)||(s.vu[0]?.s>.5?s.vu[0]:0))?.v||[.88,0,0]);
   keepLot();renderLot();liveLast(false);liveSum();pump();beep();hint('Ajoutée. Carte suivante !');
   $('lvframe').classList.add('ok');setTimeout(()=>$('lvframe').classList.remove('ok'),700);
@@ -1013,7 +1026,7 @@ async function setFlash(on){
 }
 $('lvflash').onclick=()=>setFlash(!live.flash);
 $('live').onclick=async()=>{
-  closeHist();const run=++live.run;Object.assign(live,{on:true,last:null,sig:null,skip:null,ban:'',again:false,added:0});live.seen=new Map(lot.filter(x=>x.id).map(x=>[key(x.id,x.lang),x]));
+  closeHist();const run=++live.run;Object.assign(live,{on:true,last:null,sig:null,skip:null,ban:'',again:false,added:0,neuf:new Set()});live.seen=new Map(lot.filter(x=>x.id).map(x=>[key(x.id,x.lang),x]));
   $('livedlg').showModal();livePick(null);liveLast();liveSum();hint('Ouverture de la caméra…');
   try{live.audio??=new AudioContext();live.audio.resume()}catch{}
   try{await liveCam()}catch(e){if(run===live.run)hint(e.name==='NotAllowedError'?'La caméra est refusée. Autorise-la pour ce site dans les réglages de ton navigateur, puis relance le scan.':e.name==='NotFoundError'?'Aucune caméra trouvée sur cet appareil.':'La caméra ne démarre pas. Ferme les autres applis qui l\'utilisent, puis relance le scan.');return}
@@ -1023,7 +1036,7 @@ $('live').onclick=async()=>{
   if(run!==live.run)return;hint('Place une carte dans le cadre.');liveLoop(run);
 };
 $('lvend').onclick=()=>$('livedlg').close();
-$('livedlg').onclose=()=>{live.on=false;live.flash=false;$('lvflash').setAttribute('aria-pressed','false');live.run++;live.stream?.getTracks().forEach(t=>t.stop());live.stream=null;$('lvcam').srcObject=null;live.lock?.release().catch(()=>{});live.lock=null;livePick(null);if(live.added){go('lot')}};
+$('livedlg').onclose=()=>{live.on=false;live.flash=false;$('lvflash').setAttribute('aria-pressed','false');live.run++;live.stream?.getTracks().forEach(t=>t.stop());live.stream=null;$('lvcam').srcObject=null;live.lock?.release().catch(()=>{});live.lock=null;livePick(null);if(live.added){go('lot');$('lotrange').textContent='';rangerLot([...live.neuf].filter(x=>lot.includes(x)),true)}};
 // Au retour sur l'appli, la caméra peut avoir été coupée par le téléphone
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&live.on&&live.stream){if(live.stream.getVideoTracks()[0]?.readyState!=='live')liveCam().catch(()=>hint('La caméra s\'est coupée. Relance le scan.'));else $('lvcam').play().catch(()=>{})}});
 
