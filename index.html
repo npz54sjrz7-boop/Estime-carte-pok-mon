@@ -120,8 +120,9 @@ function suspect(cm,us,shared){
   if(us){const g=Math.max(m/us,us/m);return Math.max(m,us)>5&&g>3?`prix ${Math.round(g)} fois plus ${m<us?'bas':'élevé'} que sur le marché américain`:''}
   return shared?'même fiche qu\'une autre carte de la série':'';
 }
-// Part de la cote française si elle existe, sinon de la moyenne Cardmarket
-function estimate({cm,crew=null,mult=1,cond,cfg}){
+// Carte française : cote française uniquement. Carte anglaise : moyenne Cardmarket.
+// haut : la cote dépasse de loin la moyenne Cardmarket, signe d'une annonce isolée (ne change pas le prix)
+function estimate({cm,crew=null,mult=1,cond,cfg,haut=false}){
   const k=cfg.c[cond]*mult;let mid,lo,hi,why;
   if(crew){mid=crew.eur*k;lo=mid*.9;hi=mid*1.1;why=crew.fr?'premier prix demandé pour une carte française Near Mint sur Cardmarket':'cote Cardmarket qui n\'est pas propre au français'}
   else if(cm.length){mid=quantile(cm,.5)*k;lo=Math.min(mid*.9,Math.min(...cm)*k);hi=Math.max(mid*1.1,Math.max(...cm)*k);why='moyenne Cardmarket, toutes langues et tous états'}
@@ -129,12 +130,12 @@ function estimate({cm,crew=null,mult=1,cond,cfg}){
   const notes=[why];
   if(cond!=='NM')notes.push('état déduit par coefficient');
   if(mult!==1){notes.push('édition 1 déduite par multiplicateur');lo/=1.4;hi*=1.6}
-  return {lo,mid,hi,why:notes.join(', '),conf:crew?.fr&&cond==='NM'&&mult===1?'moyenne':'faible'};
+  return {lo,mid,hi,why:notes.join(', '),conf:crew?.fr&&cond==='NM'&&mult===1&&!haut?'moyenne':'faible'};
 }
 /*END*/
 const $=id=>document.getElementById(id),API='https://api.tcgdex.net/v2/';
 const CONDS={NM:'Near Mint (NM)',EX:'Excellent (EX)',GD:'Good (GD)',LP:'Light Played (LP)',PL:'Played (PL)',PO:'Poor (PO)'};
-const SRC=[['cmh','Cardmarket'],['sold','eBay : ventes réussies'],['ebay','eBay : offres en cours'],['vinted','Vinted']];
+const SRC=[['cmh','Cardmarket'],['sold','eBay : ventes réussies'],['ebay','eBay : offres en cours'],['vinted','Vinted'],['pkx','Pokécardex'],['cata','Catawiki : enchères']];
 const eur=x=>x.toLocaleString('fr-FR',{style:'currency',currency:'EUR'});
 const el=(t,txt,attrs={})=>{const e=document.createElement(t);if(txt!=null)e.textContent=txt;for(const k in attrs)e[k]=attrs[k];return e};
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
@@ -317,7 +318,7 @@ async function pick(id,lang,first){
         let l=(await x.json()).filter(y=>key(y.numero)===key(num));
         if(l.length>1)l=l.filter(y=>flat(y.extension)===flat(c.set.name));
         const y=l.length===1?l[0]:null;
-        crew=y&&y.cote_eur>0?{eur:y.cote_eur,source:y.source_cote,detail:y.detail_source,date:y.date_cote,page:y.page,fr:/fran/i.test(y.source_cote)}:{err:y?'TCG Crew connaît cette carte mais ne publie pas de cote aujourd\'hui. Relève les prix français à la main.':'Cette carte n\'est pas couverte par TCG Crew (surtout des cartes à 10 € et plus).'};
+        crew=y&&y.cote_eur>0?{eur:y.cote_eur,source:y.source_cote,detail:y.detail_source,date:y.date_cote,page:y.page,fr:/fran/i.test(y.source_cote)}:{err:y?'TCG Crew connaît cette carte mais ne publie pas de cote aujourd\'hui. Regarde les prix du moment ci-dessous.':'Cette carte n\'est pas couverte par TCG Crew (surtout des cartes à 10 € et plus).'};
       }catch{crew={err:'TCG Crew ne répond pas pour le moment.'}}})(),
     (async()=>{if(location.protocol==='file:')return;try{fixed=await cmProduct(c)}catch{failed=true}})(),
     (async()=>{try{const x=await fetch('https://api.frankfurter.dev/v1/latest?base=USD&symbols=EUR');if(x.ok)rate=(await x.json()).rates.EUR}catch{}})()]);
@@ -328,7 +329,7 @@ async function pick(id,lang,first){
   const v=c.variants||{};$('variant').replaceChildren(new Option('Normale','normal'),new Option('Holo','holo'),new Option('Reverse','rev'),new Option('Avec tampon (stamp)','stamp'));
   $('variant').value=baseVariant();$('stamp').value='';
   const ed=ED1SETS.has(c.set.id)&&v.firstEdition!==false;$('edbox').hidden=!ed;$('edition').value=first&&ed?'first':'unl';
-  const auto=usRatio();$('mult').value=mults[c.id]??(auto?auto.toFixed(1):'');
+  const auto=lang==='fr'?0:usRatio();$('mult').value=mults[c.id]??(auto?auto.toFixed(1):'');
   $('extra').value='';
   render();$('work').scrollIntoView({behavior:'smooth'});
 }
@@ -362,34 +363,35 @@ function links(){
   const q=[card.name.replace(/[☆★]/g,'star'),number(),kw,$('extra').value.trim()].filter(Boolean).join(' ');
   const old=!$('edbox').hidden,ed=!old?'':isFirst()?' ("edition 1","1ere edition","1re edition","1er edition","ed 1",ed1,"1st edition")':' -"edition 1" -"1ere edition" -"1er edition" -"ed 1" -ed1 -"1st edition"';
   const eb='https://www.ebay.fr/sch/i.html?_nkw='+encodeURIComponent(q+(st[0]&&' '+st[0])+ed+(va==='rev'||va==='stamp'?'':' -reverse')+' -lot -proxy -psa -pca -cgc'+(card.lang==='fr'?' -italien -italienne -ita -anglais -anglaise -japonais -japonaise -jap':''))+(card.lang==='fr'?'&LH_PrefLoc=1':'');
-  return {vinted:'https://www.vinted.fr/catalog?search_text='+encodeURIComponent('pokemon '+q+(st[1]&&' '+st[1])+(isFirst()?' édition 1':'')),sold:eb+'&LH_Sold=1&LH_Complete=1',ebay:eb+'&LH_BIN=1',cmh:cmLink(cmDoubt())};
+  return {vinted:'https://www.vinted.fr/catalog?search_text='+encodeURIComponent('pokemon '+q+(st[1]&&' '+st[1])+(isFirst()?' édition 1':'')),sold:eb+'&LH_Sold=1&LH_Complete=1',ebay:eb+'&LH_BIN=1',cmh:cmLink(cmDoubt()),
+    pkx:'https://www.pokecardex.com/search?lang=fr&q='+encodeURIComponent(card.name.replace(/[☆★]/g,'star')+' '+number()),cata:'https://www.catawiki.com/fr/s?q='+encodeURIComponent('pokemon '+card.name.replace(/[☆★]/g,'star')+' '+number())};
 }
 const cmDoubt=()=>card.cmSure?'':suspect(cmPrices(),usPrice(),false);
 function row(tag,cells){const r=el('tr');cells.forEach(c=>r.append(c instanceof Node?c:el(tag,c)));return r}
 function render(){
   if(!card)return;
   const L=links();SRC.forEach(([k])=>$('l-'+k).href=L[k]);
-  const p=card.pricing?.cardmarket,raw=cmPrices(),us=usPrice(),why=cmDoubt(),cm=why&&!$('force').checked?[]:raw;$('cm').replaceChildren();
-  const cr=card.crew,va=$('variant').value,crew=cr?.eur&&va!=='rev'?cr:null;
+  const p=card.pricing?.cardmarket,raw=cmPrices(),us=usPrice(),why=cmDoubt(),fr=card.lang==='fr',cm=fr||why&&!$('force').checked?[]:raw;$('cm').replaceChildren();
+  const cr=card.crew,va=$('variant').value,crew=cr?.eur&&va!=='rev'&&(cr.fr||!fr)?cr:null,haut=!!crew&&fr&&!why&&raw.length>0&&crew.eur>3*quantile(raw,.5);
   $('stampbox').hidden=va!=='stamp';
   $('varmsg').textContent=card.cmFailed?'Catalogue Cardmarket indisponible : la fiche Cardmarket peut être fausse. Réessaie plus tard.':va==='stamp'?'Tampon : aucune cote automatique ne le distingue. Le bouton Cardmarket ouvre une recherche par nom, car ces cartes y ont souvent leur propre fiche.':!listed(va)?'Cette version n\'est pas répertoriée pour cette carte : vérifie qu\'elle existe.':va!=='rev'&&card.variants?.normal&&card.variants?.holo?'Cette carte existe en normale et en holo : la cote ne sépare pas toujours les deux.':'';
   if(crew){$('cm').append(el('strong',`Cote française NM : ${eur(crew.eur)}`),` (${crew.detail}, ${new Date(crew.date).toLocaleDateString('fr-FR')}). `,
     /^https:\/\/tcgcrew\.com\//.test(crew.page)?el('a','Source : TCG Crew',{href:crew.page,target:'_blank',rel:'noopener'}):'',el('br'))}
-  else if(cr)$('cm').append(cr.err||'La cote française ne vaut pas pour la version reverse.',el('br'));
-  if(raw.length){$('cm').append(`Cardmarket, toutes langues et tous états : ${eur(quantile(raw,.5))} (relevé du ${new Date(p.updated).toLocaleDateString('fr-FR')}). `);}
+  else if(cr)$('cm').append(cr.err||(va==='rev'?'La cote française ne vaut pas pour la version reverse.':'TCG Crew donne une cote pour cette carte, mais elle n\'est pas propre au français : je ne l\'utilise pas.'),el('br'));
+  if(raw.length){$('cm').append(`${fr?'Simple repère, hors calcul : ':''}Cardmarket, toutes langues et tous états : ${eur(quantile(raw,.5))} (relevé du ${new Date(p.updated).toLocaleDateString('fr-FR')}). `);}
   else $('cm').append('Aucun prix Cardmarket pour cette version. ');
-  if(us)$('cm').append(`Contrôle américain, hors calcul : ${eur(us)}. `);
-  $('warn').textContent=why?`Fiche Cardmarket douteuse : ${why}. ${cm.length?'Tu as choisi de l\'utiliser.':'Elle est exclue du calcul.'+(crew?' La cote française la remplace.':' Regarde les prix du moment ci-dessous.')}`:'';
-  $('forcebox').hidden=!why||!!crew;
+  if(us&&!fr)$('cm').append(`Contrôle américain, hors calcul : ${eur(us)}. `);
+  $('warn').textContent=why&&fr?`Repère Cardmarket douteux : ${why}. Il ne compte pas dans l'estimation.`:haut?'Attention : cette cote française vient d\'une seule annonce, plus de 3 fois au-dessus du repère Cardmarket. Vérifie les ventes réussies avant de t\'y fier.':why?`Fiche Cardmarket douteuse : ${why}. ${cm.length?'Tu as choisi de l\'utiliser.':'Elle est exclue du calcul.'+(crew?' La cote française la remplace.':' Regarde les prix du moment ci-dessous.')}`:'';
+  $('forcebox').hidden=!why||!!crew||fr;
   const first=isFirst(),k=+$('mult').value,guess=first&&k>=1,drop=(first&&!guess)||va==='stamp'||!listed(va);
   $('multbox').hidden=!first;
-  $('edmsg').textContent=!first?($('edbox').hidden||crew?'':'Illimitée : la moyenne Cardmarket peut contenir des éditions 1, donc être un peu haute.')
+  $('edmsg').textContent=!first?($('edbox').hidden||crew||fr?'':'Illimitée : la moyenne Cardmarket peut contenir des éditions 1, donc être un peu haute.')
     :guess?`Édition 1 : les cotes ne la distinguent pas. Je les multiplie par ${k.toLocaleString('fr-FR')} ${mults[card.id]?'(ton réglage)':'(écart constaté aux États-Unis)'}.`
-    :'Édition 1 : aucun écart de prix fiable pour cette carte. Tu peux indiquer toi-même un multiplicateur.';
-  const plain=estimate({cm,crew,cond:$('cond').value,cfg});
-  last=drop?null:estimate({cm,crew,mult:guess?k:1,cond:$('cond').value,cfg});
+    :fr?'Édition 1 : aucune cote française ne la sépare de l\'illimitée. Tu peux indiquer toi-même un multiplicateur.':'Édition 1 : aucun écart de prix fiable pour cette carte. Tu peux indiquer toi-même un multiplicateur.';
+  const plain=estimate({cm,crew,cond:$('cond').value,cfg,haut});
+  last=drop?null:estimate({cm,crew,mult:guess?k:1,cond:$('cond').value,cfg,haut});
   $('save').disabled=!last;
-  if(!last){$('big').textContent='Pas de cote fiable';$('range').textContent=(!plain||first?'':va==='stamp'?`Sans tampon, cette carte est estimée à ${eur(plain.mid)}. `:`Si cette version existe bien, la moyenne Cardmarket donne environ ${eur(plain.mid)}. `)+'Regarde les prix du moment ci-dessous, en priorité les ventes réussies eBay.';$('conf').textContent='';return}
+  if(!last){$('big').textContent=fr?'Pas de cote française':'Pas de cote fiable';$('range').textContent=(!plain||first?'':va==='stamp'?`Sans tampon, cette carte est estimée à ${eur(plain.mid)}. `:`Si cette version existe bien, ${fr?'la cote française':'la moyenne Cardmarket'} donne environ ${eur(plain.mid)}. `)+'Regarde les prix du moment ci-dessous, en priorité les ventes réussies eBay.';$('conf').textContent='';return}
   $('big').textContent=eur(last.mid);$('range').textContent=`Fourchette : ${eur(last.lo)} à ${eur(last.hi)}`;
   $('conf').textContent=`Fiabilité ${last.conf} : ${last.why}. Compare avec les ventes réussies eBay.`;
 }
