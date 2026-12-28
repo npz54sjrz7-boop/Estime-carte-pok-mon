@@ -12,7 +12,7 @@ export const AXES = {
   gradee: { A: 'Carte', B: 'Boîtier et étiquette', C: 'Bien la carte du certificat' } };
 export const groupe = t => t === 'gradee' ? 'gradee' : 'carte';
 // Ce qu'une famille complète et sans anomalie peut apporter. Les contrôles d'une même famille se ressemblent : ils ne comptent pas comme des preuves séparées.
-export const FAMILLES = { identite: .4, textes: .3, dos: .3, encre: 1.7, reflets: 1, matiere: .3, origine: .4, modif: 3, etiquette: 1.3, boitier: 1.4, certificat: 2.8 };
+export const FAMILLES = { identite: .4, textes: .3, dos: .4, encre: 1.2, reflets: 1.7, matiere: 1.3, origine: .4, modif: 3, etiquette: 1.3, boitier: 1.4, certificat: 2.8 };
 
 const N = 'nue', G = 'gradee', C = 'nue scellee gradee';
 // ou : types concernés, c : coefficient, g : score maximal si l'anomalie est confirmée, ess : indispensable pour conclure « vraie », si : condition
@@ -34,7 +34,7 @@ export const ETAPES = [
     { id: 'verso', t: 'Le bon dos pour la langue', ou: C, f: 'dos', c: 5, g: 8, com: 'Les cartes françaises ont le dos international avec « Pokémon » et la Poké Ball. Les japonaises en ont un autre.', ok: 'Dos de la bonne langue.', ko: 'Dos japonais sur une carte française, ou l\'inverse.', piege: 'Quelques promos japonaises ont le dos international.' },
     { id: 'dosforme', t: 'Dessin et netteté du dos', ou: C, f: 'dos', c: 4, ess: 1, photo: 'dos', com: 'Compare avec le dos d\'une vraie carte : lettres, Poké Ball, tourbillon.', ok: 'Mêmes formes, bords nets.', ko: 'Flou, dessin décalé, Poké Ball déformée.', piege: 'Un dos mal centré peut être vrai.' },
     { id: 'dosp', t: 'Motif dans le « P » de Pokémon', ou: N, f: 'dos', c: 3, si: x => x.ancienne, com: 'À la loupe, dans le jaune du P.', ok: 'Fin motif noir et jaune.', ko: 'Jaune uni ou points de couleur.', piege: 'Prouvé sur les cartes d\'avant 2003 seulement.' },
-    { id: 'dosbleu', t: 'Couleurs du dos', ou: N, f: 'encre', c: 5, gd: 40, ess: 1, com: 'Le bleu du bord et le rouge de la Poké Ball, corrigés de la lumière grâce au gris de la boule.', ok: 'Comme sur les vrais dos.', ko: 'Bleu trop vif, rouge trop pur.', piege: 'Une lampe très colorée peut fausser la mesure.' },
+    { id: 'dosbleu', t: 'Couleurs du dos', ou: N, f: 'dos', c: 3, gd: 40, com: 'Le bleu du bord et le rouge de la Poké Ball, corrigés de la lumière grâce au gris de la boule.', ok: 'Comme sur les vrais dos.', ko: 'Bleu trop vif, rouge trop pur.', piege: 'Une lampe très colorée peut fausser la mesure.' },
     { id: 'dosbrille', t: 'Le dos ne doit pas miroiter', ou: N, f: 'dos', c: 3, com: 'Incline le dos sous une lampe.', ok: 'Léger satiné.', ko: 'Dos métallisé ou arc-en-ciel.' }] },
   { nom: 'Impression à la loupe', cle: 'loupe', l: [
     { id: 'noir', t: 'Le noir des textes est plein', ou: C, f: 'encre', c: 5, g: 10, photo: 'macrotexte', com: 'Zoome sur un petit texte noir, au plus près.', ok: 'Noir uni, bords nets.', ko: 'Lettres faites de points de couleur, bords baveux.', piege: 'Une photo floue ne prouve rien : reprends-la. De rares cartes à erreur manquent d\'une couche d\'encre.' },
@@ -44,11 +44,15 @@ export const ETAPES = [
     { id: 'jaunes', t: 'Points jaunes d\'imprimante', ou: N, f: 'encre', c: 3, g: 6, com: 'À la loupe, dans le blanc, sous une lumière bleue si possible.', ok: 'Aucun.', ko: 'Grille de minuscules points jaunes, code des imprimantes laser.' }] },
   { nom: 'Reflets et relief', cle: 'reflets', l: [
     { id: 'holo', t: 'Le reflet bouge avec la lumière', ou: C, f: 'reflets', c: 4, ess: 1, photo: 'video', si: x => x.brillante, com: 'Filme en inclinant sous une seule lampe.', ok: 'Le motif apparaît, disparaît et change de couleur.', ko: 'Brillance fixe et plate, ou arc-en-ciel sur toute la carte.', piege: 'Un reflet qui bouge ne suffit pas : les bons faux bougent aussi.' },
+    { id: 'scintille', t: 'Le holo vit point par point', ou: C, f: 'reflets', c: 5, gd: 60, si: x => x.points, com: 'Penche la carte dans tous les sens.', ok: 'Les points s\'allument et s\'éteignent un par un.', ko: 'Arc-en-ciel lisse, points figés.', piege: 'Il faut assez de mouvement.' },
+    { id: 'empreinte', t: 'Points holo différents des scans connus', ou: C, f: 'reflets', c: 4, gd: 30, si: x => x.points, com: 'Chaque vraie carte holo a ses propres points.', ok: 'Points propres à ta carte.', ko: 'Les mêmes points qu\'un scan publié en ligne.' },
+    { id: 'accord', t: 'Avant et dos aussi vifs l\'un que l\'autre', ou: N, f: 'reflets', c: 2, gd: 70, com: 'Une carte vieillit des deux côtés.', ok: 'Même vivacité.', ko: 'Avant très vif, dos terni.' },
     { id: 'motif', t: 'Le bon motif holo', ou: C, f: 'reflets', c: 4, si: x => x.brillante !== false, com: x => x.motif || 'Compare le motif avec une photo de la même carte.', ok: 'Motif de la bonne époque, à la bonne taille.', ko: 'Motif d\'une autre époque, étoiles ou points trop gros.', piege: 'Les promos et les tirages japonais ont souvent un autre motif.' },
     { id: 'zone', t: 'Le brillant est au bon endroit', ou: C, f: 'reflets', c: 5, ess: 1, com: 'Holo : l\'illustration brille. Reverse : tout sauf l\'illustration. Normale : rien ne brille.', ok: 'Conforme à la version.', ko: 'Une carte commune qui brille partout.', piege: 'Les reverses de 2004 à 2007 brillent derrière le Pokémon.' },
     { id: 'relief', t: 'Relief en lumière rasante', ou: N, f: 'reflets', c: 4, si: x => x.texturee, com: 'Dans le noir, éclaire la carte presque à plat, sur le côté.', ok: 'Fines rainures qu\'on voit et qu\'on sent à l\'ongle, sans gratter.', ko: 'Surface lisse, ou texture seulement imprimée.', piege: 'De vraies cartes sont sorties d\'usine sans relief.' }] },
   { nom: 'Matière et format', cle: 'matiere', l: [
     { id: 'taille', t: 'Taille 63 × 88 mm', ou: N, f: 'matiere', c: 4, photo: 'dos', com: 'Pose la carte sur une vraie : elles doivent se recouvrir.', ok: 'Même taille, mêmes coins arrondis.', ko: 'Plus d\'un demi-millimètre d\'écart.', piege: 'Les cartes jumbo sont vraies. Une carte plus petite peut aussi être une vraie carte recoupée.' },
+    { id: 'epais', t: 'Épaisseur', ou: N, f: 'matiere', c: 6, gd: 25, com: 'Tranche contre tranche avec une vraie carte.', ok: 'Même épaisseur.', ko: 'Nettement plus épaisse.', piege: 'Retire les pochettes.' },
     { id: 'couche', t: 'Pas de recto collé', ou: N, f: 'matiere', c: 5, gd: 40, com: 'Regarde la tranche de très près.', ok: 'Un seul trait sombre, au milieu.', ko: 'Couche en plus, ou trait sombre décalé.', piege: 'Une vraie carte mouillée peut aussi se décoller.' },
     { id: 'tranche', t: 'Tranche', ou: N, f: 'matiere', c: 3, photo: 'tranche', com: 'Regarde l\'épaisseur de profil, près d\'une vraie.', ok: 'Fin trait sombre au milieu, même épaisseur.', ko: 'Tranche toute blanche, deux couches, film plastique.', piege: 'L\'usure blanchit la tranche. Certains faux ont aussi un cœur sombre.' },
     { id: 'lumiere', t: 'Lumière à travers', ou: N, f: 'matiere', c: 2, photo: 'lumiere', com: 'Place une lampe derrière ta carte et une vraie, en même temps.', ok: 'Même quantité de lumière.', ko: 'La lampe traverse nettement plus.', piege: 'De vieilles cartes et des japonaises laissent passer la lumière. Beaucoup de faux récents réussissent ce test.' },
@@ -91,6 +95,8 @@ export function motif(id) {
   const m = [[/^(base[1235]|si1)/, 'Attendu : éclats d\'étoiles de tailles variées.'], [/^(base4|base6|gym|neo|ecard|ex|dp|pl|hgss|col|pop|lc)/, 'Attendu : « cosmos », des points et des cercles.'], [/^bw/, 'Attendu : fines bandes horizontales scintillantes.'], [/^xy12/, 'Attendu : étoiles nettes, proches du Set de Base.'], [/^(xy|g1)/, 'Attendu : un reflet en diagonale, sur l\'illustration seulement.'], [/^sm/, 'Attendu : ondulations comme de l\'eau.'], [/^swsh/, 'Attendu : fines lignes verticales.'], [/^sv/, 'Attendu : un reflet lisse, à l\'horizontale.']].find(([r]) => r.test(id));
   return m && m[1] + ' Compare quand même avec une photo de la même carte.';
 }
+// Séries dont l'holo est fait de points ou d'étoiles. Le Bloc EX delta (ex11, ex13, ex15) a aussi un reflet uni.
+export const points = c => !!c?.variants?.holo && !c.variants.reverse && (/^(base|gym|neo|ecard|si1|lc|dp|pl|hgss|col|ex([1-9]|10|12|14|16)-|pop[1-4]-)/.test(c.id) || /^ex13-10[34]$/.test(c.id)) && !/^(ex5-(9[0-9])|ex6-11[4-6]|ex14-[24]$)/.test(c.id);
 export const ancienne = id => /^(base|gym|neo|ecard|lc|si1|wp)/.test(id || '');
 
 export const GRADEURS = {
@@ -113,16 +119,17 @@ export const PRISES = [
 
 // Ce que le scan vidéo mesure tout seul ; le reste du protocole est seulement listé
 export const MESURES = {
-  nue: ['existe', 'texte', 'miseenpage', 'couleurs', 'verso', 'dosforme', 'dosbleu', 'dosbrille', 'noir', 'bord', 'zone', 'motif', 'tranche', 'couche'],
-  scellee: ['existe', 'texte', 'miseenpage', 'couleurs', 'noir', 'zone', 'motif', 'sachet'],
-  gradee: ['existe', 'texte', 'miseenpage', 'couleurs', 'zone', 'motif', 'etiqqr', 'etiqcarte', 'certmarques'] };
+  nue: ['existe', 'texte', 'miseenpage', 'couleurs', 'verso', 'dosforme', 'dosbleu', 'dosbrille', 'noir', 'bord', 'zone', 'scintille', 'empreinte', 'accord', 'motif', 'epais', 'tranche', 'couche'],
+  scellee: ['existe', 'texte', 'miseenpage', 'couleurs', 'noir', 'zone', 'scintille', 'empreinte', 'motif', 'sachet'],
+  gradee: ['existe', 'texte', 'miseenpage', 'couleurs', 'zone', 'scintille', 'empreinte', 'motif', 'etiqqr', 'etiqcarte', 'certmarques'] };
 export const SCAN = {
   nue: [
     { id: 'recto', t: 'Le recto', dit: 'Montre le recto : la face avec l\'illustration.', s: 4, face: 'recto' },
     { id: 'dos', t: 'Le verso', dit: 'Retourne la carte : montre le dos bleu.', s: 4, face: 'dos' },
     { id: 'tranche', t: 'La tranche', dit: 'La tranche, de très près : n\'en montre que la moitié, bien droite dans la bande.', s: 4, large: 1, bande: 1 },
+    { id: 'epais', t: 'L\'épaisseur', dit: 'À droite de ta carte, colle une vraie carte banale, à plat et tranches alignées. Sinon, touche « Passer ».', s: 4, large: 1, bande: 1, moitie: 1 },
     { id: 'texte', t: 'L\'écriture', dit: 'Recto : approche-toi du petit texte en bas, le plus près possible en restant net.', s: 4, large: 1 },
-    { id: 'reflet', t: 'Recto en mouvement', dit: 'Recto : penche la carte ou le téléphone de tous les côtés, sans sortir du cadre.', s: 8, bouge: 1, face: 'recto' },
+    { id: 'reflet', t: 'Recto en mouvement', dit: 'Recto : penche la carte ou le téléphone de tous les côtés, sans sortir du cadre. C\'est l\'étape la plus importante.', s: 14, bouge: 1, face: 'recto' },
     { id: 'dosreflet', t: 'Verso en mouvement', dit: 'Verso : fais pareil avec le dos.', s: 6, bouge: 1, face: 'dos' }],
   scellee: [
     { id: 'recto', t: 'Le recto', dit: 'Pose le sachet à plat, sans reflet, la carte bien dans le cadre.', s: 4 },
@@ -144,7 +151,7 @@ const COPIES = [
   [/^base1-([1-9]|1[0-6])$/, 'Holo du Set de Base : de bonnes copies anglaises circulent. Rien de documenté sur la version française.', ['PV et numéro trop fins.', 'Fin liseré noir sous les symboles de flamme.', 'Motif holo identique à une photo déjà vue en ligne.']]];
 const COLLEES = { t: 'Carte souvent copiée en proxy : un faux recto brillant collé sur une vraie carte. Le dos est alors authentique et ne prouve rien.', l: ['Une couche en plus sur la tranche, côté illustration.', 'Un bord d\'autocollant parallèle au bord de la carte, visible aux coins.', 'Du brillant sur le texte ou le noir, ou un motif qui ne bouge pas avec la lumière.', 'Un recto beaucoup plus brillant que le dos, ou usé d\'un seul côté.'] };
 // Cartes anciennes brillantes : le bon dos ne doit plus rassurer
-export const collage = c => !!c && /^(ex\d|pop|base|gym|neo|ecard|si1|lc)/.test(c.id) && (!!c.variants?.holo || /☆|★| ex$/.test(c.nom || ''));
+export const collage = (c, ou) => !!c && /^(ex\d|pop|base|gym|neo|ecard|si1|lc)/.test(c.id) && (!!c.variants?.holo || !!ou && ou !== 'aucun' || /☆|★| ex$/.test(c.nom || ''));
 export function copie(id, rare, colle) {
   const c = COPIES.find(([r]) => r.test(id || '')); if (c) return { t: c[1], l: c[2] }; if (colle) return COLLEES;
   return rare ? { t: 'Carte recherchée : c\'est ce type de carte que les bons faussaires copient.', l: ['Relief présent partout, ou qui s\'arrête net, au lieu de suivre le dessin.', 'Points de couleur dans le noir du nom.', 'Épaisseur différente d\'une vraie carte.'] } : null;

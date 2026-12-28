@@ -19,7 +19,7 @@ export async function scanner(etapes, { el, lireQR, dos }) {
   try {
     dit.textContent = 'Ouverture de la caméra…'; await ouvrir(); navigator.wakeLock?.request('screen').then(w => fini ? w.release() : verrou = w).catch(() => {});
     for (const [n, e] of etapes.entries()) {
-      if (fini) break; saute = false; cadre.className = 'vsccadre' + (e.bande ? ' bande' : e.large ? ' large' : e.slab ? ' slab' : ''); pas.textContent = `${n + 1} sur ${etapes.length} · ${e.t}`; dit.textContent = e.dit; aide.textContent = ''; plein.style.width = '0%'; const veut = choisi ?? !e.sombre; if (lum !== veut) await torche(veut);
+      if (fini) break; saute = false; cadre.className = 'vsccadre' + (e.moitie ? ' bande moitie' : e.bande ? ' bande' : e.large ? ' large' : e.slab ? ' slab' : ''); pas.textContent = `${n + 1} sur ${etapes.length} · ${e.t}`; dit.textContent = e.dit; aide.textContent = ''; plein.style.width = '0%'; const veut = choisi ?? !e.sombre; if (lum !== veut) await torche(veut);
       await attendre(n ? 1300 : 600); let prec = null, face = null, tf = 0, fait = 0, t0 = performance.now(), debut = t0; const garde = [];
       while (!fini && !saute && fait < e.s * 1000) {
         await attendre(document.hidden ? 400 : e.bouge ? 200 : 140); if (document.hidden) { t0 = performance.now(); continue; } if (!lum && (choisi ?? !e.sombre) && !flash.hidden && ++essais < 4) await torche(true);
@@ -30,7 +30,7 @@ export async function scanner(etapes, { el, lireQR, dos }) {
         const pb = q.moy < 30 ? 'Il fait trop sombre. Allume une lampe ou le flash.' : q.net < 25 ? 'Je ne vois pas net. Recule un peu ou attends la mise au point.' : e.face && face && face !== e.face ? (e.face === 'recto' ? 'Là, c\'est le verso. Retourne la carte pour montrer l\'illustration.' : 'Je ne vois pas le dos bleu. Retourne la carte.') : lum && !e.sombre && !e.bouge && q.blanc > .1 && t - debut < 9000 ? 'Le flash fait un gros reflet. Penche un peu le téléphone.' : !e.bouge && mv > 12 ? 'Ne bouge plus.' : e.bouge && garde.length > 2 && mv < .4 ? 'Continue de bouger doucement, dans tous les sens.' : '';
         cadre.classList.toggle('ok', !pb); if (pb) { aide.textContent = pb; if (t - debut > 20000 && !e.bouge) aide.textContent = pb + ' Sinon, touche « Passer ».'; continue; }
         fait += dt; plein.style.width = Math.min(100, fait / e.s / 10) + '%'; aide.textContent = e.bouge ? ['Penche à gauche…', 'Penche à droite…', 'Penche vers toi…', 'Penche vers l\'arrière…'][Math.floor(fait / 1500) % 4] : 'Parfait, ne bouge plus…';
-        if (e.bouge) { if (garde.length < 16 && (!garde.length || t - garde.at(-1).t > e.s * 1000 / 17)) garde.push({ t, c: prendre(900) }); }
+        if (e.bouge) { const nb = e.s > 9 ? 24 : 16; if (garde.length < nb && (!garde.length || t - garde.at(-1).t > e.s * 1000 / (nb + 1))) garde.push({ t, c: prendre(900) }); }
         else if (garde.length < 3 || q.net * (1 - 4 * q.blanc) > garde.at(-1).net * 1.03) { garde.push({ net: q.net * (1 - 4 * q.blanc), c: prendre(e.large ? 2600 : 2000), t }); garde.sort((a, b) => b.net - a.net); garde.length = Math.min(3, garde.length); }
         if (e.qr && garde.length && !e.lu && fait > 500) { e.lu = await lireQR(prendre(1400)).catch(() => null); if (e.lu) { prises.qrtexte = e.lu; break; } }
       }

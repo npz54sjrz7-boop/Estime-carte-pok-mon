@@ -1,5 +1,5 @@
 // Onglet « Vraie ? » : scan guidé, comparaisons automatiques, score.
-import { TYPES, SCAN, ETAPES, MESURES, GRADEURS, motif, ancienne, copie, collage } from '/controles.mjs';
+import { TYPES, SCAN, ETAPES, MESURES, GRADEURS, motif, ancienne, copie, collage, points } from '/controles.mjs';
 import * as A from '/analyse.mjs';
 import { scanner, possible } from '/scanner.mjs';
 let U, box, S, R = {}, etat = '', erreur = '', choix = null, run = 0; const { round } = Math;
@@ -9,12 +9,12 @@ const garder = () => { try { localStorage.setItem('pk-ver', JSON.stringify(S)); 
 const insec = t => typeof t === 'string' ? t.replace(/ ([?!:;%»])/g, '\u00a0$1').replace(/« /g, '«\u00a0') : t;
 const el = (t, x, a) => U.el(t, insec(x), a), bt = (t, c, f) => { const b = el('button', t, { type: 'button', className: c || '' }); b.onclick = f; return b; };
 const nu = t => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
-const attendu = () => { const c = S.carte, v = c?.variants || {}, r = c?.rarity || ''; if (!c) return []; if (/☆|★/.test(c.nom)) return ['dessin']; if (/ultra|illustration|secr|hyper|full|magnifique|arc|dor|double|vmax|vstar|gx|\bex\b/i.test(r + ' ' + c.nom)) return ['partout', 'dessin', 'reste']; const o = []; if (v.normal) o.push('aucun'); if (v.holo) o.push('dessin'); if (v.reverse) { o.push(/^ex([5-9]|1\d)-/.test(c.id) ? 'dessin' : 'reste'); /* Bloc EX : dès ex5, le reverse brille dans le dessin */ if (/^(sv|me)/.test(c.id) && !o.includes('aucun')) o.push('aucun'); } return o; };
-const cx = () => { const a = attendu(); return { copie: !!alerte(), collage: collage(S.carte), ancienne: ancienne(S.carte?.id), brillante: !(a.length === 1 && a[0] === 'aucun'), motif: S.carte ? motif(S.carte.id) : '' }; };
+const attendu = () => { const c = S.carte, v = c?.variants || {}, r = c?.rarity || ''; if (!c) return []; if (/☆|★/.test(c.nom)) return ['dessin']; if (/ultra|illustration|secr|hyper|full|magnifique|arc|dor|double|vmax|vstar|gx|\bex\b/i.test(r + ' ' + c.nom)) return ['partout', 'dessin', 'reste']; const o = []; if (/^(bw|xy|sm|det|g1|dc|dv)/.test(c.id) && !v.holo && !v.reverse) return ['partout', 'dessin', 'reste', 'aucun']; if (v.normal) o.push('aucun'); if (v.holo) o.push('dessin'); if (v.reverse || /^(ex\d|ecard|lc)/.test(c.id)) { /* reverse souvent absentes du catalogue */ o.push(/^ex([5-9]|1\d)-/.test(c.id) ? 'dessin' : 'reste'); /* Bloc EX : dès ex5, le reverse brille dans le dessin */ if (/^(sv|me)/.test(c.id) && !o.includes('aucun')) o.push('aucun'); if (/^lc/.test(c.id)) o.push('partout'); } return o; };
+const cx = () => { const a = attendu(); return { copie: !!alerte(), collage: collage(S.carte, S.reflet?.ou), points: points(S.carte), ancienne: ancienne(S.carte?.id), brillante: !(a.length === 1 && a[0] === 'aucun'), motif: S.carte ? motif(S.carte.id) : '' }; };
 // Nouvelles copies signalées depuis la dernière version : relues à chaque ouverture, sans mise à jour de l'appli
 let veille = { alertes: [] }; fetch('veille.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(v => { if (Array.isArray(v?.alertes)) veille = v; }).catch(() => {});
 const signalee = id => { const a = veille.alertes.find(x => x && Array.isArray(x.ids) && x.ids.includes(id) && typeof x.t === 'string'); return a && { t: a.t, l: Array.isArray(a.l) ? a.l.filter(x => typeof x === 'string').slice(0, 5) : [] }; };
-const alerte = () => S.carte && (signalee(S.carte.id) || copie(S.carte.id, /sp[ée]ciale|magnifique|hyper|secr|ultra/i.test(S.carte.rarity || ''), collage(S.carte)));
+const alerte = () => S.carte && (signalee(S.carte.id) || copie(S.carte.id, /sp[ée]ciale|magnifique|hyper|secr|ultra/i.test(S.carte.rarity || ''), collage(S.carte, S.reflet?.ou)));
 const poser = (id, v, txt) => { S.rep[id] = { v, txt }; };
 const refs = () => { try { return JSON.parse(localStorage.getItem('pk-ref') || '{}'); } catch { return {}; } }, cleRef = () => S.carte.id.replace(/-[^-]*$/, '') + ':' + (S.reflet?.ou || '');
 
@@ -92,6 +92,7 @@ async function analyser(p) {
     if (p.reflet && S.carte) { await dire('Je compare les reflets…'); await reflet(p.reflet, slab); }
     if (p.texte) { await dire('Je regarde l\'impression…'); await loupe(p.texte); }
     if (p.tranche) laTranche(p.tranche);
+    if (p.epais) lEpaisseur(p.epais); accord();
     if (lecture) { await dire('Je relis les textes…'); await lecture; lecture = null; }
     if (p.sachet) { await dire('Je lis le sachet…'); await sachet(p.sachet); }
     if (p.etiquette) { await dire('Je lis l\'étiquette…'); await etiquette(p.etiquette); }
@@ -110,10 +111,13 @@ async function recto(im, ou) {
   const k = await caler(im, ref.b, ou); if (!k) return poser('miseenpage', null, 'superposition impossible : trop de reflets, d\'angle, ou un fond chargé.');
   const net = A.vueNette(k.c, k.s.H), fr = S.carte.lang !== 'fr' || /\/fr\//.test(ref.u); clair = k; S.fin = k.s.fin; R.recto = comparer(net, ref.b, [...k.l.decale, ...k.l.differe], 'Officielle');
   if (!fr) poser('miseenpage', null, 'l\'image officielle française n\'est pas disponible.'); else { const v = jugeRecto(k.l); poser('miseenpage', v, v === 1 ? 'tout tombe au même endroit que sur l\'image officielle. Les bonnes copies y arrivent aussi.' : v == null ? 'écarts pas assez nets pour conclure. Refais le recto bien à plat.' : `textes ou cadres décalés de plus de 0,7 mm sur ${round(k.l.part * 100)} % de la carte.`); }
+  S.vif = A.vivacite(k.s); if (cx().points) { const l = await scans(ref); if (l) { const e = await A.empreinte(net, ref.b, l).catch(() => null), d = e && e.h - e.c; poser('empreinte', !e ? null : d > .45 && e.h > .75 ? .5 : d < .15 ? 1 : null, !e ? 'pas assez de points visibles sur les scans.' : d > .45 && e.h > .75 ? `${round(e.h * 100)} % des points holo sont exactement ceux d'un scan publié en ligne. Deux vraies cartes n'ont jamais les mêmes points.` : d < .15 ? 'tes points holo ne sont pas ceux des scans connus.' : 'ressemblance trop faible pour conclure.'); } }
   const dE = A.couleur(k.s, true); poser('couleurs', dE < 9 ? 1 : null, dE < 9 ? 'proches de l\'image officielle.' : 'différentes, mais ta lumière peut l\'expliquer.');
   if (!fr) return poser('texte', null, 'pas d\'image française pour comparer.');
   lecture = createImageBitmap(net).then(b => U.ocr(b, 'tout')).catch(() => []).then(l => comparerTexte(l.map(x => nu(x.texte))));
 }
+// Scan d'un autre exemplaire de la même carte, pour isoler les points du foil
+async function scans(ref) { const m = /^(.+)-([^-]+)$/.exec(S.carte.id); if (!m || !/\/fr\//.test(ref.u)) return null; const r = await image([`https://images.pokemontcg.io/${m[1]}/${m[2]}_hires.png`, `https://images.pokemontcg.io/${m[1]}/${m[2]}.png`]).catch(() => null); return r?.b || null; }
 // La lecture du texte tourne à côté pendant les autres comparaisons
 let lecture;
 function comparerTexte(lignes) {
@@ -124,15 +128,18 @@ function comparerTexte(lignes) {
 async function dos(im) {
   const ref = await image(DOS); if (!ref) return poser('dosforme', null, 'image de référence du dos indisponible.'); const k = await caler(im, ref.b);
   if (!k) { poser('verso', null, 'dos pas assez lisible. Refais cette étape.'); return poser('dosforme', null, 'superposition impossible.'); }
-  poser('verso', 1, 'c\'est bien le dos international.'); const vd = A.vueNette(k.c, k.s.H), T = A.teintesDos(vd), net = !T.brule && T.gris > 45 && T.gris < 240; clairDos = vd; poser('dosbleu', !net ? null : T.bleu > .62 && T.rouge < .34 ? .5 : T.bleu < .54 && T.rouge > .35 ? 1 : null, !net ? 'lumière trop faible ou trop forte pour juger les couleurs.' : T.bleu > .62 && T.rouge < .34 ? 'bleu du bord trop vif et rouge trop pur par rapport à un vrai dos. C\'est le défaut typique des bonnes copies.' : T.bleu < .54 && T.rouge > .35 ? 'bleu et rouge conformes à un vrai dos.' : 'couleurs entre les deux : refais le dos à la lumière du jour.');
-  R.dos = comparer(vd, ref.b, [...k.l.decale, ...k.l.differe], 'Vrai dos'); const v = juge(k.l), mou = S.fin && k.s.fin < S.fin * .5; poser('dosforme', v !== 1 ? v : mou ? .5 : 1, v === 0 || v === .5 ? `dessin décalé par rapport à un vrai dos sur ${round(k.l.part * 100)} % de la surface.` : v == null ? 'écarts pas assez nets pour conclure. Refais le dos bien à plat.' : mou ? 'dessin du dos nettement plus flou que le recto.' : 'même dessin qu\'un vrai dos, bien net.');
+  poser('verso', 1, 'c\'est bien le dos international.'); const vd = A.vueNette(k.c, k.s.H), T = A.teintesDos(vd), net = !T.brule && T.gris > 45 && T.gris < 240; clairDos = vd; poser('dosbleu', !net ? null : T.bleu > .66 && T.rouge < .34 ? .5 : T.rouge > .35 && T.bleu < .64 ? 1 : null, !net ? 'lumière trop faible ou trop forte pour juger les couleurs.' : T.bleu > .66 && T.rouge < .34 ? 'bleu du bord trop vif et rouge trop pur par rapport à un vrai dos. C\'est le défaut typique des bonnes copies.' : T.rouge > .35 && T.bleu < .64 ? T.rouge > .5 ? 'dos un peu pâli, comme une vraie carte qui a vécu.' : 'bleu et rouge conformes à un vrai dos.' : 'couleurs entre les deux, sans conclure.'); S.vifdos = A.vivacite(k.s);
+  R.dos = comparer(vd, ref.b, [...k.l.decale, ...k.l.differe], 'Vrai dos'); const v = juge(k.l), mou = false; poser('dosforme', v, v === 0 || v === .5 ? `dessin décalé par rapport à un vrai dos sur ${round(k.l.part * 100)} % de la surface.` : v == null ? 'écarts pas assez nets pour conclure. Refais le dos bien à plat.' : mou ? 'dessin du dos nettement plus flou que le recto.' : 'même dessin qu\'un vrai dos, bien net.');
 }
 const LIEU = { partout: 'sur toute la carte', dessin: 'sur l\'illustration', reste: 'autour de l\'illustration', aucun: 'nulle part' };
 async function reflet(im, ou) {
   if (!clair) return poser('zone', null, 'refais d\'abord le recto.'); const moi = A.vueNette(clair.c, clair.s.H), k = A.chercher(im[0], moi, ou); const r = await A.reflets(im, moi, k.H); if (!r.ok) { delete S.reflet; return poser('zone', null, 'j\'ai perdu la carte pendant le mouvement. Bouge plus doucement.'); }
   S.reflet = { ou: r.ou, signe: r.signe }; const film = el('div', null, { className: 'vffilm' }); film.append(r.carte, ...r.vues); R.reflets = [film, el('p', 'En jaune : là où les couleurs changent avec l\'angle.', { className: 'mut' })];
+  const pt = r.vif, vit = pt && pt.d > .006 && pt.d - pt.b > .006, lisse = pt && r.n >= 14 && r.dessin > .6 && pt.d < .002; if (cx().points) poser('scintille', !pt || r.n < 10 ? null : vit ? 1 : lisse ? .5 : null, !pt || r.n < 10 ? 'pas assez d\'images nettes en mouvement. Penche plus lentement.' : vit ? 'les points du holo s\'allument et s\'éteignent un par un, comme un vrai foil.' : lisse ? 'les couleurs glissent en arc-en-ciel lisse, sans points qui s\'allument. C\'est le défaut des autocollants holo.' : 'trop peu de mouvement pour trancher. Penche davantage la carte.');
+  // Sans point visible, « pas les mêmes points » ne prouve rien
+  if (lisse && !vit && cx().points && S.rep.empreinte?.v === 1) poser('empreinte', null, 'aucun point holo visible sur ta carte, rien à comparer.');
   const a = attendu(), t = a.map(x => LIEU[x]).join(' ou '), full = a.includes('partout'); if (!a.length) poser('zone', null, 'version inconnue au catalogue.'); else if (!r.ou) poser('zone', null, `reflets trop faibles ou trop mélangés pour conclure. Attendu : ${t}.`);
-  else if (a.includes(r.ou)) poser('zone', 1, `${r.ou === 'aucun' ? 'pas de reflet coloré' : 'couleurs qui bougent ' + LIEU[r.ou]}, comme sur l'original.`); else if (r.ou === 'aucun') poser('zone', full ? .5 : null, `aucun reflet coloré vu. Attendu : ${full ? 'une carte brillante' : t}. Refais-le avec le flash.`); else if (r.ou === 'partout' && /☆|★/.test(S.carte.nom)) poser('zone', .5, 'ça brille sur toute la carte. Sur une vraie ☆, seul le dessin brille : c\'est ce que fait un autocollant holo collé dessus.');
+  else if (a.includes(r.ou)) poser('zone', 1, `${r.ou === 'aucun' ? 'pas de reflet coloré' : 'couleurs qui bougent ' + LIEU[r.ou]}, comme sur l'original.`); else if (r.ou === 'aucun') poser('zone', full ? .5 : null, `aucun reflet coloré vu. Attendu : ${full ? 'une carte brillante' : t}. Refais-le avec le flash.`); else if (r.ou === 'partout' && collage(S.carte, r.ou)) poser('zone', .5, `ça brille sur toute la carte, texte compris. Sur l'original, ça brille ${t}. C'est ce que fait un autocollant holo collé dessus.`);
   else poser('zone', a.length === 1 && a[0] === 'aucun' && r.ou === 'partout' ? .5 : null, `reflets ${LIEU[r.ou]}, alors qu'on attend : ${t}.`);
   const l = refs()[cleRef()] || []; if (!r.ou || r.ou === 'aucun') return poser('motif', null, 'pas de motif à comparer.'); if (!l.length) return poser('motif', null, 'aucune vraie carte de cette série dans tes références.' + (cx().motif ? ' ' + cx().motif.replace(/ Compare quand même.*$/, '') : ''));
   const d = Math.min(...l.map(x => A.ecartSigne(x, r.signe))); poser('motif', d < .22 ? 1 : d > .5 ? .5 : null, d < .22 ? 'même type de motif que ta vraie carte de référence.' : d > .5 ? 'motif différent de ta vraie carte de référence.' : 'motif proche de ta référence, sans certitude.');
@@ -146,6 +153,10 @@ async function loupe(im) {
   poser('noir', plein ? 1 : points ? .5 : null, !l ? 'lettres trop petites ou floues sur la vidéo : approche-toi plus.' : plein ? 'noir plein, sans points.' : points ? 'l\'intérieur des lettres semble fait de points.' : 'pas assez net pour trancher.');
   if (!cx().ancienne) return; const t = await A.trame(im[0]); poser('bord', !t.ok ? null : t.trame ? .5 : t.uni ? 1 : null, !t.ok ? 'pas assez net.' : t.trame ? 'points d\'impression dans une zone qui devrait être unie.' : t.uni ? 'couleur unie, sans points.' : 'pas assez net pour trancher.');
 }
+function lEpaisseur(im) { const R = im.map(A.epaisseur).filter(x => x.ok && x.e >= 9).map(x => x.r).sort((a, b) => a - b), r = R[R.length >> 1], u = R.length > 1 && R.at(-1) / R[0] < 1.25;
+  poser('epais', !u ? null : r > 1.3 ? .5 : r > .8 && r < 1.2 ? 1 : null, !u ? 'mesure pas assez nette. Refais-la de plus près, les deux cartes bien collées côte à côte.' : r > 1.3 ? `${r.toFixed(1).replace('.', ',')} fois plus épaisse que ta vraie carte : une couche a sûrement été collée.` : r > .8 && r < 1.2 ? 'même épaisseur que ta vraie carte.' : r <= .8 ? 'plus fine que ta vraie carte. Vérifie que tu ne les as pas inversées.' : 'légèrement plus épaisse, sans conclure.'); }
+// Une carte vieillit des deux côtés, et le téléphone voit les deux faces pareil : l'écart entre avant et dos ne dépend pas de la lumière
+function accord() { const q = S.vif && S.vifdos ? S.vif / S.vifdos : null; if (q) poser('accord', q < 1.3 ? 1 : null, q > 1.75 ? 'l\'avant est plus vif que le dos. Le soleil peut l\'expliquer, donc ça ne compte pas contre la carte.' : q < 1.3 ? 'l\'avant et le dos ont la même vivacité.' : 'léger écart entre l\'avant et le dos, sans conclure.'); }
 function laTranche(im) { const T = im.map(A.tranche).filter(t => t?.ok), l = [...T].sort((a, b) => b.creux - a.creux)[0];
   // Il faut que deux images au moins disent la même chose, et assez de détail pour séparer les couches
   const F = T.filter(t => t.e >= 14 && t.traits), louche = F.filter(t => t.traits > 1 || t.pos < .3 || t.pos > .7).length, bon = F.filter(t => t.traits === 1 && t.pos > .38 && t.pos < .62).length;

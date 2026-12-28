@@ -15,18 +15,18 @@ export function noter(type, x, rep) {
   const etapes = et.map(e => {
     const A = axes[e.ax || 'A']; let s = 0, n = 0, t = 0;
     for (const k of e.l) {
-      const v = rep[k.id]?.v, F = A.fam[k.f] ??= { plus: 0, sur: 0, moins: 0 }, ess = k.ess; F.sur += k.c; t += k.c;
+      const v = rep[k.id]?.v, F = A.fam[k.f] ??= { plus: 0, sur: 0, moins: 0 }, ess = k.ess; F.sur += v == null ? k.c * .5 : k.c; t += k.c; // un contrôle non fait pèse moitié moins
       if (v == null) { if (ess) manque.push(k); continue; }
       n += k.c; s += k.c * v; A.vus++;
       // Proxy collé sur une vraie carte : dos et cœur sombre sont authentiques, ils ne rassurent presque plus
       if (v === 1) F.plus += k.c * (x.collage && ['verso', 'dosforme', 'dosbleu', 'dosbrille', 'tranche'].includes(k.id) ? .25 : 1); else { F.moins += k.c * (v ? .32 : .95); doutes.push([k, v]); }
-      if (v < 1) A.plaf = Math.min(A.plaf, v ? k.gd || 80 : 60); // un doute ou une anomalie se voit toujours dans le score
+      if (v < 1) A.plaf = Math.min(A.plaf, v ? ['scintille', 'zone'].includes(k.id) && x.collage && rep.epais?.v !== 1 ? 45 : k.gd || 80 : 60); // un doute ou une anomalie se voit toujours dans le score
       if (v === 0 && k.g) { A.plaf = Math.min(A.plaf, k.g); graves.push(k); }
     }
     fait += n; tout += t; return { nom: e.nom, cle: e.cle, ax: e.ax || 'A', l: e.l, pct: n ? Math.round(100 * s / n) : null, faits: e.l.filter(k => rep[k.id]?.v != null).length, coef: t };
   });
   // Sans gros plan net du texte noir, le contrôle le plus solide manque : pas de « très probablement authentique »
-  const max = x.collage && type === 'nue' ? rep.couche?.v === 1 ? 75 : 65 : type === 'nue' && rep.noir?.v == null || x.copie ? Math.min(80, MAX[type]) : MAX[type];
+  const mat = rep.epais?.v === 1, avant = rep.scintille?.v === 1, max = x.collage && type === 'nue' ? mat && avant ? 88 : mat || rep.couche?.v === 1 ? avant ? 82 : 75 : avant ? 72 : 65 : type === 'nue' && rep.noir?.v == null || x.copie ? Math.min(80, MAX[type]) : MAX[type];
   for (const a in axes) { const A = axes[a]; for (const f in A.fam) { const F = A.fam[f]; A.L += (FAMILLES[f] || .5) * F.plus / F.sur - Math.min(5, F.moins); } A.score = A.vus ? Math.max(1, Math.round(Math.min(max, A.plaf, 100 / (1 + Math.exp(-A.L))))) : null; }
   // La modification ne compte que si on a regardé ; les autres axes manquants laissent le résultat non concluant
   const l = Object.entries(axes).filter(([, A]) => A.score != null), pire = l.sort((a, b) => a[1].score - b[1].score)[0], bas = l.filter(([a, A]) => a === 'A' || a !== 'M' || A.score < 50);
@@ -184,13 +184,14 @@ export function chercher(photo, ref, { l = .8, cx = .5, cy = .5 } = {}) {
 
 // Reflets : la carte est suivie d'une image à l'autre, on regarde où et comment les couleurs bougent
 export async function reflets(images, moi, H0, avance = () => {}) {
-  const L = 180, Ht = 252, F = [], vues = []; let H = H0;
+  const L = 180, Ht = 252, F = [], V = [], vues = []; let H = H0;
   for (const [i, c] of images.entries()) {
     avance(i / images.length); await pause(); let z = await superposer(c, H, moi, true); if (!z.ok) { const k = chercher(c, moi); if (k.e < .35) continue; z = await superposer(c, k.H, moi, true); if (!z.ok) continue; }
-    H = z.H; const o = redresser(ctx(c).getImageData(0, 0, c.width, c.height).data, c.width, c.height, H, L, Ht); F.push(o); if (vues.length < 6) vues.push(enToile(o, L, Ht));
+    H = z.H; const px = ctx(c).getImageData(0, 0, c.width, c.height).data, o = redresser(px, c.width, c.height, H, L, Ht); V.push(redresser(px, c.width, c.height, H, VL, VH)); F.push(o); if (vues.length < 6) vues.push(enToile(o, L, Ht));
   }
   if (F.length < 5) return { ok: false, n: F.length };
   // Même exposition partout, puis étendue des variations de teinte. Le minimum sur les voisins efface les petits défauts d'alignement.
+  const vif = scintillement(V);
   const N = L * Ht, G = F.map(o => { const l = []; for (let i = 0; i < o.length; i += 44) l.push(o[i] + o[i + 1] + o[i + 2]); return 330 / (med(l) || 1); }), car = new Float32Array(N), tr = F.map(() => new Float32Array(N)), tb = F.map(() => new Float32Array(N)), brul = F.map(() => new Uint8Array(N));
   F.forEach((o, n) => { const a = new Float32Array(N), b = new Float32Array(N); for (let i = 0; i < N; i++) { const s = o[i * 4] * G[n] + o[i * 4 + 1] * G[n] + o[i * 4 + 2] * G[n] + 60; a[i] = o[i * 4] * G[n] / s; b[i] = o[i * 4 + 2] * G[n] / s; } for (let y = 2; y < Ht - 2; y++) for (let x = 2; x < L - 2; x++) { let u = 0, v = 0, z = 0; for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) { const p = (y + j) * L + x + i; u += a[p]; v += b[p]; if (o[p * 4] > 236 || o[p * 4 + 1] > 236 || o[p * 4 + 2] > 236) z++; } if (z > 2) brul[n][y * L + x] = 1; tr[n][y * L + x] = u / 25; tb[n][y * L + x] = v / 25; } });
   // La teinte moyenne de chaque image est retirée : la balance des blancs du téléphone change en route
@@ -198,9 +199,20 @@ export async function reflets(images, moi, H0, avance = () => {}) {
   for (let i = 0; i < N; i++) { const E = T => { const l = T.filter((_, n) => !brul[n][i]).map(t => t[i]).sort((a, b) => a - b); if (l.length < 5) return 0; const k = l.length > 8 ? 1 : 0; return l[l.length - 1 - k] - l[k]; }; car[i] = Math.hypot(E(tr), E(tb)); }
   const part = (x0, y0, x1, y1) => { let n = 0, t = 0; for (let y = y0 * Ht | 0; y < y1 * Ht; y++) for (let x = x0 * L | 0; x < x1 * L; x++) { t++; if (car[y * L + x] > .05) n++; } return n / t; };
   const c = toile(L, Ht), im = ctx(c).createImageData(L, Ht); for (let i = 0; i < N; i++) { const k = Math.min(1, car[i] / .14); im.data.set([20 + 235 * k, 20 + 192 * k, 30, 255], i * 4); } ctx(c).putImageData(im, 0, 0);
-  const dessin = part(.12, .14, .88, .48), bas = part(.12, .56, .88, .9); return { ok: true, n: F.length, dessin, bas, ou: dessin > .4 && bas > .4 ? 'partout' : dessin > .4 && bas < .22 ? 'dessin' : bas > .4 && dessin < .22 ? 'reste' : dessin < .16 && bas < .16 ? 'aucun' : '', signe: signature(F, L, Ht, dessin >= bas), carte: c, vues };
+  const dessin = part(.12, .14, .88, .48), bas = part(.12, .56, .88, .9); return { ok: true, n: F.length, vif, dessin, bas, ou: dessin > .4 && bas > .4 ? 'partout' : dessin > .4 && bas < .22 ? 'dessin' : bas > .4 && dessin < .22 ? 'reste' : dessin < .16 && bas < .16 ? 'aucun' : '', signe: signature(F, L, Ht, dessin >= bas), carte: c, vues };
 }
 // Empreinte du motif holo : directions et tailles des détails brillants. Sert à comparer deux cartes de la même série.
+// Un vrai foil à motif s'allume et s'éteint point par point : de brefs éclairs plus clairs que leur entourage.
+// Un film arc-en-ciel lisse n'en fait pas, et un tremblement en fait autant vers le sombre que vers le clair : on ne garde que la différence.
+const VL = 300, VH = 419;
+function scintillement(F) {
+  const L = VL, H = VH, N = L * H, R = 7, hf = F.map(o => { const g0 = new Float32Array(N), g = new Float32Array(N), I = new Float64Array((L + 1) * (H + 1)); let s = 0; for (let i = 0; i < N; i++) { g0[i] = .3 * o[i * 4] + .59 * o[i * 4 + 1] + .11 * o[i * 4 + 2]; s += g0[i]; }
+    for (let y = 1; y < H - 1; y++) for (let x = 1; x < L - 1; x++) { let m = 0; for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) m += g0[(y + v) * L + x + u]; g[y * L + x] = m / 9; }
+    const k = 110 / (s / N || 1); for (let y = 0; y < H; y++) { let l = 0; for (let x = 0; x < L; x++) { l += g[y * L + x]; I[(y + 1) * (L + 1) + x + 1] = I[y * (L + 1) + x + 1] + l; } }
+    const h = new Float32Array(N).fill(NaN); for (let y = R; y < H - R; y++) for (let x = R; x < L - R; x++) { const i = y * L + x, m = (I[(y + R + 1) * (L + 1) + x + R + 1] - I[(y - R) * (L + 1) + x + R + 1] - I[(y + R + 1) * (L + 1) + x - R] + I[(y - R) * (L + 1) + x - R]) / (2 * R + 1) ** 2; if (g[i] < 247 && m < 215) h[i] = (g[i] - m) * k; } return h; });
+  const zone = (x0, y0, x1, y1) => { let n = 0, p = 0, q = 0; for (let y = y0 * H | 0; y < y1 * H; y += 2) for (let x = x0 * L | 0; x < x1 * L; x += 2) { const l = []; for (const h of hf) { const v = h[y * L + x]; if (v === v) l.push(v); } if (l.length < 8) continue; l.sort((a, b) => a - b); const m = l[l.length >> 1], e = l[l.length * .75 | 0] - l[l.length * .25 | 0]; n++; const s = Math.max(9, 1.6 * e); if (l[l.length - 2] - m > s) p++; if (m - l[1] > s) q++; } return n > 400 ? (p - q) / n : null; };
+  const d = zone(.12, .14, .88, .48), b = zone(.12, .56, .88, .9); return d == null || b == null ? null : { d, b };
+}
 function signature(F, L, H, haut) {
   const d = new Float64Array(8), t = new Float64Array(4), y0 = Math.round(H * (haut ? .14 : .56)), y1 = Math.round(H * (haut ? .48 : .9)), x0 = Math.round(L * .12), x1 = Math.round(L * .88), G = F.map(o => { const g = new Float32Array(L * H); for (let i = 0; i < g.length; i++) g[i] = o[i * 4] + o[i * 4 + 1] + o[i * 4 + 2]; return g; }), M = new Float32Array(L * H); for (const g of G) for (let i = 0; i < M.length; i++) M[i] += g[i] / G.length; // ce qui ne bouge pas est le dessin : on l'enlève
   for (const g of G) for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const D = (a, b) => (g[a] - M[a]) - (g[b] - M[b]), p = y * L + x, u = D(p + 1, p - 1), v = D(p + L, p - L); d[Math.floor(((Math.atan2(v, u) + Math.PI) % Math.PI) / Math.PI * 8) % 8] += Math.hypot(u, v); [1, 2, 4, 8].forEach((k, i) => t[i] += Math.abs(2 * (g[p] - M[p]) - (g[p - k] - M[p - k]) - (g[p + k] - M[p + k]))); }
@@ -230,6 +242,24 @@ export function tranche(c) {
   const cols = []; for (let i = a + 1; i < b; i++) { let g0 = 0, d0 = 0; for (let j = a; j < i; j++) g0 = Math.max(g0, pr[j]); for (let j = i + 1; j <= b; j++) d0 = Math.max(d0, pr[j]); if (Math.min(g0, d0) - pr[i] > 18) { if (cols.length && i - cols.at(-1).f === 1) cols.at(-1).f = i; else cols.push({ d: i, f: i }); } }
   return { ok: true, e, creux: Math.min(g1, d1) - bas, traits: cols.length, pos: cols.length ? ((cols[0].d + cols[0].f) / 2 - a) / e : null };
 }
+
+// Épaisseur : la carte à gauche, une vraie carte à droite, dans la même image donc à la même distance
+export function epaisseur(c) {
+  const m = c.width >> 1, t = [0, 1].map(k => { const o = toile(m, c.height); ctx(o).drawImage(c, k * m, 0, m, c.height, 0, 0, m, c.height); return tranche(o); }); return t[0]?.e && t[1]?.e && t.every(x => x.ok) ? { ok: true, r: t[0].e / t[1].e, e: t[1].e } : { ok: false };
+}
+
+// Empreinte holo. Les points qu'un scan est seul à montrer viennent de SON foil : une autre vraie carte ne peut pas avoir les mêmes.
+function relief(c) { const f = r => { const k = toile(RL, RH), g = ctx(k); g.filter = `blur(${r}px)`; g.drawImage(c, 0, 0, RL, RH); return gris(k); }, a = f(.8), b = f(4); return a.map((v, i) => v - b[i]); }
+function seuls(A, B) { const o = []; for (let y = 75; y < 320; y++) for (let x = 52; x < 428; x++) { const v = A[y * RL + x]; if (v < 12) continue; let ok = true, m = -99; for (let j = -4; j <= 4 && ok; j++) for (let i = -4; i <= 4; i++) { const p = (y + j) * RL + x + i; if (A[p] > v || A[p] === v && (j < 0 || j === 0 && i < 0)) { ok = false; break; } if (B[p] > m) m = B[p]; } if (ok && m < 4) o.push([x, y, v]); } return o; }
+function communs(P, U) { const t = (dx, dy) => { let n = 0, k = 0; for (const [x, y, v] of P) { const X = x + dx, Y = y + dy; if (X < 54 || X > 426 || Y < 77 || Y > 318) continue; let m = -99; for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) m = Math.max(m, U[(Y + j) * RL + X + i]); n++; if (m > Math.max(4, .35 * v)) k++; } return n ? k / n : 0; }; let h = 0; for (const d of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) h = Math.max(h, t(...d)); const c = [[14, 0], [-14, 0], [0, 14], [0, -14], [11, 11], [-11, 11], [11, -11], [-11, -11]].map(d => t(...d)); return { n: P.length, h, c: c.reduce((a, b) => a + b) / 8 }; }
+// mien : ma carte redressée sur le scan a ; a et b : scans de deux exemplaires différents
+export async function empreinte(mien, a, b) {
+  const plat = x => { const c = toile(960, 1340); ctx(c).drawImage(x, 0, 0, 960, 1340); return c; }, s = await superposer(plat(b), depuisCoins([[0, 0], [960, 0], [960, 1340], [0, 1340]]), a); if (!s.ok) return null;
+  const A = relief(plat(a)), B = relief(vueNette(plat(b), s.H)), U = relief(mien), r = [seuls(A, B), seuls(B, A)].filter(P => P.length >= 18).map(P => communs(P, U)); return r.length ? r.sort((x, y) => y.h - y.c - x.h + x.c)[0] : null;
+}
+
+// Vivacité des couleurs par rapport à l'image officielle
+export function vivacite(s) { const V = [], T = 24; for (let y = 8; y + T < RH; y += T) for (let x = 8; x + T < RL; x += T) { const a = [0, 0, 0], b = [0, 0, 0]; let n = 0; for (let j = 0; j < T; j += 3) for (let i = 0; i < T; i += 3) { const k = ((y + j) * RL + x + i) * 4; if (!s.o[k + 3] || s.o[k] + s.o[k + 1] + s.o[k + 2] > 720) continue; n++; for (let c = 0; c < 3; c++) { a[c] += s.o[k + c]; b[c] += s.ro[k + c]; } } if (n < 40) continue; const S = q => (Math.max(...q) - Math.min(...q)) / (Math.max(...q) || 1); const v = S(b); if (v > .3) V.push(S(a) / v); } return V.length > 20 ? med(V) : null; }
 
 // QR code du boîtier : contenu exact, sans l'ouvrir
 let qr; export async function lireQR(c) {
