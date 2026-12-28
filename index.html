@@ -452,7 +452,7 @@ const isFirst=()=>!$('edbox').hidden&&$('edition').value==='first';
 const cmSearch=()=>'https://www.cardmarket.com/fr/Pokemon/Products/Search?searchString='+encodeURIComponent(card.name);
 const cmLink=why=>{const id=card.pricing?.cardmarket?.idProduct;return id&&!why&&$('variant').value!=='stamp'?'https://www.cardmarket.com/fr/Pokemon/Products?idProduct='+id+'&language='+(card.lang==='fr'?2:1)+'&minCondition='+CMC[$('cond').value]+($('edbox').hidden?'':'&isFirstEd='+(isFirst()?'Y':'N'))+($('variant').value==='rev'?'&isReverseHolo=Y':''):cmSearch()};
 const shortName=n=>n.replace(/[☆★]/g,' star ').replace(/niv\.?\s?x|lv\.?\s?x/ig,' ').replace(/ (et|&) |[,&\-.()]/g,' ').replace(/\s+/g,' ').trim(),shortNum=n=>n.replace(/^(SVP|MEP) /,'');
-const ebay=q=>'https://www.ebay.fr/sch/i.html?_nkw='+encodeURIComponent(q),SOLD='&LH_Sold=1&LH_Complete=1',CMC={NM:2,EX:3,GD:4,LP:5,PL:6,PO:7};
+const ebay=q=>'https://www.ebay.fr/sch/i.html?_nkw='+encodeURIComponent(q),SOLD='&LH_Sold=1&LH_Complete=1'+(/iPhone|iPad|Android/.test(navigator.userAgent)||navigator.maxTouchPoints>1?'&ul_yesapp=1':''),CMC={NM:2,EX:3,GD:4,LP:5,PL:6,PO:7};
 // Liens d'une carte du lot, avec son état du moment
 function lotLinks(x){
   const nom=shortName(title(x)),num=shortNum(x.num||(under(x).match(/(?:^|, )((?:SVP |MEP )?[A-Z]*\d+[a-z]?(?:\/\d+)?)(?=, (?:FR|EN))/)||[])[1]||''),st=x.variant==='stamp'?(STAMPS.find(k=>k[0]===x.stamp)||[])[2]||x.stamp||'stamp':'';
@@ -942,9 +942,10 @@ document.addEventListener('click',async e=>{
   try{const r=await fetch('/ouvrir',{method:'POST',headers:{'X-Estimateur':'1'},body:a.href});if(!r.ok)throw 0;$('linkmsg').textContent='Page ouverte dans ton navigateur habituel.'}
   catch{$('linkmsg').textContent='Le lien ne s\'est pas ouvert : relance l\'application.'}
 });
-// Appli sur l'écran d'accueil d'un iPhone : les sites s'ouvraient dans une mini-fenêtre sans tes connexions, on ouvre le vrai Safari
+// Appli sur l'écran d'accueil d'un iPhone : les sites s'ouvraient dans une mini-fenêtre sans tes connexions, on ouvre le vrai Safari.
+// Sauf eBay et Vinted : leurs liens ouvrent leur application si elle est installée (les autres ne le permettent pas pour une recherche)
 document.addEventListener('click',e=>{
-  const a=e.target.closest?.('#sources a[href^="https://"],.lnk a[href^="https://"]');if(!a||!navigator.standalone||!(+(navigator.userAgent.match(/OS (\d+)_/)||[])[1]>=17))return;
+  const a=e.target.closest?.('#sources a[href^="https://"],.lnk a[href^="https://"]');if(!a||/(ebay|vinted)\.fr$/.test(a.hostname)||!navigator.standalone||!(+(navigator.userAgent.match(/OS (\d+)_/)||[])[1]>=17))return;
   e.preventDefault();location.href='x-safari-'+a.href;
 });
 $('cmcopy').onclick=async()=>{const b=$('cmcopy'),t=b.textContent;try{await navigator.clipboard.writeText($('l-cmh').href);b.textContent='Lien copié : colle-le dans Safari ou Chrome'}catch{b.textContent='Copie impossible'}setTimeout(()=>b.textContent=t,3500)};
