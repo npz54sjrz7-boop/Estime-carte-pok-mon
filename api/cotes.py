@@ -2,12 +2,11 @@
 
 /cote?nom=&numero=  -> cotes TCG Crew
 /serie?ids=1,2      -> fiches et prix Cardmarket de la série de ces cartes
-/api/cotes?cm=&nom=&numero=  -> ventes eBay de cartes françaises (PokeTrace, clé dans POKETRACE_KEY)
 """
-import gzip, json, os, tempfile, threading, time, urllib.error, urllib.request
+import gzip, json, os, tempfile, threading, time, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler
-from urllib.parse import parse_qs, urlencode, urlparse
+from urllib.parse import parse_qs, urlparse
 
 AGENT = 'estimateur-pokemon/1.0'
 CM = 'https://downloads.s3.cardmarket.com/productCatalog/'
@@ -60,45 +59,12 @@ def serie(ids):
     e = max(set(exps), key=exps.count)
     return {'date': d['date'], 'cartes': [{'id': c[0], 'nom': c[2], 'prix': dict(zip(CHAMPS, c[3] or []))} for c in d['cartes'] if c[1] == e]}
 
-def poketrace(chemin, **q):
-    cle = (os.environ.get('POKETRACE_KEY') or os.environ.get('POKETRACEKEY') or '').strip()
-    if not cle: raise RuntimeError('clé PokeTrace absente')
-    url = 'https://api.poketrace.com/v2/' + chemin + ('?' + urlencode(q) if q else '')
-    for essai in range(3):
-        try:
-            with urllib.request.urlopen(urllib.request.Request(url, headers={'X-API-Key': cle, 'User-Agent': AGENT}), timeout=15) as r:
-                return json.load(r)
-        except urllib.error.HTTPError as e:
-            # Formule gratuite : une demande toutes les deux secondes
-            if e.code != 429 or essai == 2 or int(e.headers.get('Retry-After') or 2) > 5: raise RuntimeError(f'PokeTrace {e.code} ' + e.read(300).decode('utf-8', 'replace').replace(cle, '***'))
-            time.sleep(int(e.headers.get('Retry-After') or 2) + .2)
-
-def ventes(cm, nom, numero):
-    # numero : "104/110" ; la formule gratuite ne permet pas la recherche par fiche Cardmarket
-    def morceaux(n): return [x.strip().lstrip('0').lower() for x in str(n or '').split('/')]
-    voulu = morceaux(numero)
-    cartes = [c for c in poketrace('cards', search=nom, market='US', product_type='single', card_number=numero, limit=20)['data']
-              if morceaux(c.get('cardNumber'))[:len(voulu)] == voulu]
-    if not cartes:
-        cartes = [c for c in poketrace('cards', search=nom, market='US', product_type='single', limit=100)['data']
-                  if morceaux(c.get('cardNumber'))[:len(voulu)] == voulu]
-    cartes.sort(key=lambda c: str((c.get('refs') or {}).get('cardmarketId')) != cm)
-    par = 'nom'
-    res = []
-    for c in cartes[:3]:
-        d = poketrace('cards/' + c['id'])['data']
-        res.append({'nom': d.get('name'), 'numero': d.get('cardNumber'), 'serie': (d.get('set') or {}).get('name'), 'version': d.get('variant'),
-            'cm': (d.get('refs') or {}).get('cardmarketId'), 'etats': {e: m['US']['ebay'] for e, m in (d.get('prices') or {}).items() if (m.get('US') or {}).get('ebay')}})
-    return {'par': par, 'trouvees': len(cartes), 'cartes': res}
-
 class handler(BaseHTTPRequestHandler):
     def do_GET(self):
         q = parse_qs(urlparse(self.path).query)
         try:
             if 'ids' in q:
                 r, garde = serie([int(x) for x in q['ids'][0].split(',')[:400]]), 21600
-            elif 'cm' in q:
-                r, garde = ventes(q['cm'][0] if q['cm'][0].isdigit() else '', q.get('nom', [''])[0][:60], q.get('numero', [''])[0][:16]), 86400
             elif 'nom' in q and 'numero' in q:
                 r, garde = cote(q['nom'][0], q['numero'][0]), 3600
             else:
@@ -107,7 +73,7 @@ class handler(BaseHTTPRequestHandler):
             return self.repondre(400, {'erreur': 'demande incorrecte'}, 0)
         except Exception as e:
             print('erreur', type(e).__name__, e)
-            return self.repondre(502, {'erreur': 'source indisponible', 'detail': str(e)[:200] if 'cm' in q else ''}, 0)
+            return self.repondre(502, {'erreur': 'source indisponible'}, 0)
         self.repondre(200, r, garde)
     def repondre(self, code, r, garde):
         corps = json.dumps(r, ensure_ascii=False).encode()
