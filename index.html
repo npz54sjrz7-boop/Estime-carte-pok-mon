@@ -191,7 +191,24 @@ const SRC=[['cmh','Cardmarket'],['sold','eBay : ventes réussies'],['ebay','eBay
 const eur=x=>x.toLocaleString('fr-FR',{style:'currency',currency:'EUR'});
 const el=(t,txt,attrs={})=>{const e=document.createElement(t);if(txt!=null)e.textContent=txt;for(const k in attrs)e[k]=attrs[k];return e};
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
-const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}};
+const store=(k,v)=>{saveCarnet();try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return carnet.ok}};
+// Application Mac : lot, historique et réglages sont aussi écrits dans un fichier, à chaque changement
+const carnet={ok:false,busy:false,again:false};
+async function saveCarnet(){
+  if(!carnet.ok)return;if(carnet.busy){carnet.again=true;return}
+  carnet.busy=true;
+  do{carnet.again=false;await null;
+    let ok=false;try{ok=(await fetch('/carnet',{method:'POST',headers:{'X-Estimateur':'1'},body:JSON.stringify({hist,lot,cfg})})).ok}catch{}
+    if(!ok)$('linkmsg').textContent='Enregistrement impossible : relance l\'application pour ne pas perdre ton historique.';
+  }while(carnet.again);
+  carnet.busy=false;
+}
+async function openCarnet(){
+  try{const r=await fetch('/carnet');if(!r.ok)throw 0;const d=await r.json();
+    if(Array.isArray(d.hist)){hist=[...hist.filter(h=>h===current),...d.hist.filter(h=>!current||h.date+h.carte!==current.date+current.carte)];lot=d.lot;cfg={c:{...DEFAULTS.c,...d.cfg?.c}}}
+    carnet.ok=true;settings();renderLot();if(!$('v-hist').hidden)renderHist();saveCarnet();
+  }catch{$('linkmsg').textContent='Ton historique n\'a pas pu être lu. Relance l\'application.'}
+}
 let cfg=load('pk-cfg',null),hist=load('pk-hist',[]),card=null,last=null,req=0;
 cfg={c:{...DEFAULTS.c,...cfg?.c}};
 // --- Bonne fiche Cardmarket : même nom et mêmes attaques dans le catalogue officiel, puis ordre des numéros ---
@@ -627,5 +644,5 @@ document.addEventListener('click',async e=>{
 });
 if(web)setTimeout(()=>index('fr').catch(()=>{}),300);
 if(location.protocol==='file:'){$('linkmsg').textContent='Ouvre l\'estimateur avec l\'application : ici, la cote française est absente et Cardmarket peut bloquer les liens.';$('linkmsg').className='bad'}
-settings();renderLot();index('fr').catch(()=>{});
+settings();renderLot();if(onMac)openCarnet();else navigator.storage?.persist?.().catch(()=>{});index('fr').catch(()=>{});
 </script></body></html>
