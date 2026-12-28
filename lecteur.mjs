@@ -29,7 +29,7 @@ export function preparer() {
   })().catch(e => { pret = null; throw e; });
 }
 
-function toile(l, h) { const c = document.createElement('canvas'); c.width = l; c.height = h; return [c, c.getContext('2d', { willReadFrequently: true })]; }
+function toile(l, h) { const c = self.document ? document.createElement('canvas') : new OffscreenCanvas(l, h); c.width = l; c.height = h; return [c, c.getContext('2d', { willReadFrequently: true })]; }
 function decouper(src, x, y, l, h, L, H) { const [c, g] = toile(L, H); g.drawImage(src, x, y, l, h, 0, 0, L, H); return c; }
 function tenseur(ort, c, moy, ec) {
   const { width: l, height: h } = c, d = c.getContext('2d').getImageData(0, 0, l, h).data, n = l * h, f = new Float32Array(3 * n);
@@ -76,7 +76,9 @@ async function mots(m, src, z) {
   return s.trim();
 }
 
-export async function lire(fichier) {
+// vif : image de la caméra, lue avec des tailles réduites pour aller vite
+export async function lire(fichier, vif) {
+  const G = vif ? 640 : 960;
   const m = await preparer();
   let im;
   try { im = await createImageBitmap(fichier); } catch { throw Error('photo'); }
@@ -84,13 +86,13 @@ export async function lire(fichier) {
   let [c, g] = toile(Math.round(im.width * k), Math.round(im.height * k));
   g.drawImage(im, 0, 0, c.width, c.height); im.close?.();
   // 1. Repérer la carte grâce à son texte, et la redresser
-  let z = await zones(m, c, 0, 0, c.width, c.height, 960);
+  let z = await zones(m, c, 0, 0, c.width, c.height, G);
   if (!z.length) return [];
   const pentes = z.filter(q => q.long > 60).map(q => q.pente).sort((a, b) => a - b), angle = Math.atan(pentes[pentes.length >> 1] || 0);
   if (Math.abs(angle) > .012 && Math.abs(angle) < .45) {
     const [d, q] = toile(c.width, c.height);
     q.translate(c.width / 2, c.height / 2); q.rotate(-angle); q.drawImage(c, -c.width / 2, -c.height / 2);
-    c = d; z = await zones(m, c, 0, 0, c.width, c.height, 960);
+    c = d; z = await zones(m, c, 0, 0, c.width, c.height, G);
     if (!z.length) return [];
   }
   const x0 = Math.min(...z.map(q => q.x)), x1 = Math.max(...z.map(q => q.x + q.l)), y0 = Math.min(...z.map(q => q.y)), y1 = Math.max(...z.map(q => q.y + q.h));
@@ -98,10 +100,22 @@ export async function lire(fichier) {
   const X = Math.max(0, x0 - mx), l = Math.min(c.width, x1 + mx) - X, haut = Math.max(0, y0 - my), bas = Math.min(c.height, y1 + my);
   // 2. Relire de près le haut (nom) et le bas (numéro)
   const lignes = [];
-  for (const [y, hh, taille] of [[haut, h * .2, 960], [bas - h * .17, h * .17, 1440]])
-    for (const q of await zones(m, c, X, y, l, Math.min(hh, c.height - y), taille)) {
-      const t = await mots(m, c, q);
+  for (const [y, hh, taille] of [[haut, h * .2, vif ? 640 : 960], [bas - h * .17, h * .17, vif ? 1120 : 1440]])
+  {
+    const q = await zones(m, c, X, y, l, Math.min(hh, c.height - y), taille);
+    // Caméra : on lit d'abord les zones qui ont la forme d'un numéro, et on s'arrête dès qu'il est trouvé
+    if (vif && y !== haut) q.sort((a, b) => Math.abs(a.l / a.h - 5) - Math.abs(b.l / b.h - 5));
+    for (const w of q) {
+      const t = await mots(m, c, w);
       if (t) lignes.push({ texte: t });
+      if (vif && y !== haut && /\d{1,3}[a-z]?\s?\/\s?[A-Z]{0,4}\d{2,3}(?!\d)/.test(t)) break;
     }
+  }
   return lignes;
 }
+
+// Chargé en arrière-plan (Worker) : la caméra et les boutons restent fluides pendant la lecture
+if (!self.document) self.onmessage = async ({ data: { n, image, vif } }) => {
+  try { const lignes = image ? await lire(image, vif) : (await preparer(), []); image?.close?.(); self.postMessage({ n, lignes }); }
+  catch (e) { self.postMessage({ n, erreur: e.message }); }
+};
