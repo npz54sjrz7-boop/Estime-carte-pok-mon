@@ -99,6 +99,7 @@ dialog ol{padding-left:20px}
 .lvtop{display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 14px 10px}.lvtop label{margin:0;white-space:nowrap}.lvtop select{flex:1;min-width:0}
 #livedlg select,#livedlg button:not(.sun){background-color:#ffffff1c;border-color:#ffffff38;color:#fff}#livedlg select option{color:#131c33}
 #lvview{position:relative;flex:1;min-height:0;overflow:hidden;background:#000;display:grid;place-items:center}#lvcam{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#lvzoom,#lvflash{padding:8px 11px;white-space:nowrap}#livedlg #lvflash[aria-pressed=true]{background:var(--sun);border-color:var(--sun);color:#1b1500}
 #lvframe{position:relative;height:min(94%,calc(86vw / .717));aspect-ratio:.717;border:3px solid #ffffffb0;border-radius:16px;box-shadow:0 0 0 999px #0a0f1e80;transition:border-color .15s}#lvframe.ok{border-color:#5be08a;border-width:6px}#lvframe.ask{border-color:var(--sun)}
 #lvhint{position:absolute;left:12px;right:12px;top:10px;text-align:center;font-weight:600;text-shadow:0 1px 4px #000,0 0 12px #000}
 .lvbot{position:relative;padding:10px 14px calc(12px + env(safe-area-inset-bottom));display:grid;gap:10px}
@@ -157,7 +158,7 @@ nav button{flex:1;flex-direction:column;gap:1px;padding:5px;font-size:.8rem;posi
 <section class="price"><div id="big" aria-live="polite"></div><p id="range"></p><p id="calc" hidden></p><p id="warn" class="alert" role="status"></p>
 <div class="bar"><button id="addlot" class="sun" type="button">Ajouter au lot</button><button id="golot" type="button" hidden>Voir mon lot</button></div><p id="lotmsg" role="status"></p></section>
 
-<section><h2>Vérifier les prix du moment</h2><div class="links" id="sources"></div>
+<section><h2>Vérifier les prix du moment</h2><div class="links" id="sources"></div><p class="bar" style="margin:0 0 12px"><button type="button" class="small" id="cmcopy">Cardmarket te bloque ? Copier le lien</button></p>
 <p class="mut">Chaque bouton s'ouvre avec tes choix quand le site le permet. Sur Cardmarket, l'état est un minimum : les cartes en meilleur état s'affichent aussi.</p></section>
 
 <section><details><summary>D'où vient ce prix ?</summary><p id="cm"></p><p id="conf"></p><label id="forcebox" hidden><input type="checkbox" id="force"> Utiliser quand même ce prix Cardmarket</label></details></section>
@@ -176,7 +177,7 @@ nav button{flex:1;flex-direction:column;gap:1px;padding:5px;font-size:.8rem;posi
 
 <footer>Cote française : TCG Crew, tcgcrew.com. Fiches et prix Cardmarket : catalogue public Cardmarket. Prix TCGplayer fournis par TCGdex, images par TCGdex, pokemontcg.io et Scrydex (parfois dans une autre langue), taux de change par Frankfurter. Estimation indicative, pour cartes non gradées.</footer>
 </main>
-<dialog id="livedlg" aria-label="Scan en continu"><div class="lvtop"><label for="lvetat">État du paquet</label><select id="lvetat"></select></div>
+<dialog id="livedlg" aria-label="Scan en continu"><div class="lvtop"><label for="lvetat">État</label><select id="lvetat"></select><button id="lvzoom" type="button">Zoom ×1</button><button id="lvflash" type="button" aria-pressed="false">Flash</button></div>
 <div id="lvview"><video id="lvcam" playsinline muted></video><div id="lvframe"></div><p id="lvhint" role="status"></p></div>
 <div class="lvbot"><div id="lvpick" hidden></div><div id="lvlast"></div><div class="lvsum"><span id="lvcount"></span><button id="lvend" class="sun" type="button">Terminer</button></div></div></dialog>
 <dialog id="teldlg"><h2>Sur ton téléphone</h2><div id="telbody"></div><div class="bar"><button id="telon" class="main" type="button">Activer</button><button id="teloff" type="button">Désactiver l'accès</button><button id="telclose" type="button">Fermer</button></div></dialog>
@@ -451,11 +452,12 @@ const cmSearch=()=>'https://www.cardmarket.com/fr/Pokemon/Products/Search?search
 const cmLink=why=>{const id=card.pricing?.cardmarket?.idProduct;return id&&!why&&$('variant').value!=='stamp'?'https://www.cardmarket.com/fr/Pokemon/Products?idProduct='+id+'&language='+(card.lang==='fr'?2:1)+'&minCondition='+{NM:2,EX:3,GD:4,LP:5,PL:6,PO:7}[$('cond').value]+($('edbox').hidden?'':'&isFirstEd='+(isFirst()?'Y':'N'))+($('variant').value==='rev'?'&isReverseHolo=Y':''):cmSearch()};
 function links(){
   const va=$('variant').value,kw=va==='rev'?'reverse':va==='holo'&&baseVariant()!=='holo'?'holo':'',st=va==='stamp'?stampInfo():['',''];
-  const q=[card.name.replace(/[☆★]/g,'star'),number(),kw,$('extra').value.trim()].filter(Boolean).join(' ');
-  const old=!$('edbox').hidden,ed=!old?'':isFirst()?' ("edition 1","1ere edition","1re edition","1er edition","ed 1",ed1,"1st edition")':' -"edition 1" -"1ere edition" -"1er edition" -"ed 1" -ed1 -"1st edition"';
-  const eb='https://www.ebay.fr/sch/i.html?_nkw='+encodeURIComponent(q+(st[0]&&' '+st[0])+ed+(va==='rev'||va==='stamp'?'':' -reverse')+' -lot -proxy -psa -pca -cgc'+(card.lang==='fr'?' -italien -italienne -ita -anglais -anglaise -japonais -japonaise -jap':''))+(card.lang==='fr'?'&LH_PrefLoc=1':'');
-  return {vinted:'https://www.vinted.fr/catalog?search_text='+encodeURIComponent('pokemon '+q+(st[1]&&' '+st[1])+(isFirst()?' édition 1':'')),sold:eb+'&LH_Sold=1&LH_Complete=1',ebay:eb+'&LH_BIN=1',cmh:cmLink(cmDoubt()),
-    pkx:'https://www.pokecardex.com/search?lang=fr&q='+encodeURIComponent(card.name.replace(/[☆★]/g,'star')+' '+number()),cata:'https://www.catawiki.com/fr/s?q='+encodeURIComponent('pokemon '+card.name.replace(/[☆★]/g,'star')+' '+number())};
+  // Recherche courte, comme on la taperait : nom, numéro, et seulement ce que tu as choisi en plus
+  const nom=card.name.replace(/[☆★]/g,' star ').replace(/niv\.?\s?x|lv\.?\s?x/ig,' ').replace(/ (et|&) |[,&\-.()]/g,' ').replace(/\s+/g,' ').trim(),num=number().replace(/^(SVP|MEP) /,'');
+  const q=[nom,num,kw,va==='stamp'?st[1]:'',isFirst()?'edition 1':'',$('extra').value.trim()].filter(Boolean).join(' '),e=encodeURIComponent;
+  const eb='https://www.ebay.fr/sch/i.html?_nkw='+e(q);
+  return {vinted:'https://www.vinted.fr/catalog?search_text='+e('pokemon '+q),sold:eb+'&LH_Sold=1&LH_Complete=1',ebay:eb,cmh:cmLink(cmDoubt()),
+    pkx:'https://www.pokecardex.com/search?lang=fr&q='+e(nom+' '+num),cata:'https://www.catawiki.com/fr/s?q='+e('pokemon '+nom+' '+num)};
 }
 const cmDoubt=()=>card.cmSure?'':suspect(cmPrices(),usPrice(),false);
 function render(){
@@ -654,14 +656,19 @@ const OLDNUM=Object.fromEntries(Object.entries(IMGX).filter(([k])=>k.startsWith(
 function identify(ix,lines){
   const skip=/evolution|volution de|evolves|placez|put .* on/i,L=lines.filter(l=>!skip.test(l.texte)).flatMap(l=>{const t=flat(l.texte.replace(/[☆★]/g,'star')),u=t.replace(/^(base|debase|niveau\d|stage\d|basic)(?=...)/,'');return u===t?[t]:[t,u]}).filter(x=>x.length>1);
   const all=lines.map(l=>l.texte).join('\n').replace(/(?<=\d|TG|GG|SV|SM|SH|RC|XY|BW|DP|SS)[OoQ](?=\d)/g,'0').replace(/(?<![A-Z])(SH|AR|SL|RT|RC|TG|GG)[Il](?![A-Za-z])/g,'$11'),nums=[...all.matchAll(/([A-Z]{0,4}\d{1,3}[a-z]?)\s?\/\s?([A-Z]{0,4}\d{2,3})(?!\d)/g)].map(m=>[normNum(m[1]),normNum(m[2])]);
+  // « 18/102 » lu « 18702 » : la barre est prise pour un chiffre. Compté seulement si le nom et le total collent aussi
+  for(const l of lines){const m=l.texte.trim().match(/^\D{0,2}(\d{1,3})[71Il|\\](\d{2,3})\D{0,2}$/);if(m)nums.push([normNum(m[1]),normNum(m[2])])}
   const promo=[...all.matchAll(/(?<![A-Z])((?:SWSH|SM|XY|BW|HGSS|DP|SH|SL|RT|AR)\s?\d{1,3}a?)(?![\d/])/g)].map(m=>normNum(m[1].replace(/\s/,'')));
   // Promos à numéro seul (SVP FR 053, MEP 012, 003…) : le code et le numéro peuvent être lus séparément
   const code=(all.match(/[S5]VP|(?<![A-Z])MEP/g)||[]).map(x=>x[0]==='M'?'mep':'svp'),lone=[...all.matchAll(/(?:[S5]VP|MEP)[\s.:-]*[A-Z]{0,2}[\s.:-]*(\d{3})(?!\d)/g)].map(m=>normNum(m[1]));
-  for(const l of lines){const m=l.texte.trim().match(/^[^A-Za-z0-9]*(\d{1,3})[^A-Za-z0-9]*$/);if(m&&(l.bas||m[1][0]==='0'))lone.push(normNum(m[1]));const f=l.texte.match(/(?:^|[^A-Za-z])(?:FR|EN)\s?(\d{3})\D*$/);if(f)lone.push(normNum(f[1]))}
+  for(const l of lines){const m=l.texte.trim().match(/^[^A-Za-z0-9+×x-]*(\d{1,3})[^A-Za-z0-9]*$/);if(m&&(l.bas||m[1][0]==='0'))lone.push(normNum(m[1]));const f=l.texte.match(/(?:^|[^A-Za-z])(?:FR|EN)\s?(\d{3})\D*$/);if(f)lone.push(normNum(f[1]))}
   const star=/promo/i.test(all);
-  const memo=new Map(),joined=flat(all),mark=x=>x.name.some(w=>/^(gx|ex|vmax|vstar)$/.test(w)&&joined.includes('pokemon'+w))?2:x.name.some(w=>/^(gx|ex|vmax|vstar)$/.test(w)&&(L.includes(w)||L.includes(flat(x.name.join('')))))?3:0; // « GX » bien lu, à part ou collé au nom
+  const memo=new Map(),joined=flat(all),mark=x=>x.name.some(w=>/^(gx|ex|vmax|vstar)$/.test(w)&&joined.includes('pokemon'+w))?2:x.name.some(w=>/^(gx|ex|vmax|vstar)$/.test(w)&&(L.includes(w)||L.includes(flat(x.name.join('')))))||x.name.includes('niv')&&/n[il1]?v\.?x|niveausup/.test(joined)?3:0; // « GX » bien lu, à part ou collé au nom
   // Les symboles (étoile, GX, ex…) sont souvent mal lus : on compare aussi le nom sans eux
-  const nameScore=x=>{const b=x.name.filter((w,i)=>!i||!/^(star|gx|ex|v|vmax|vstar|g|gl|lv|x)$/.test(w)).join('');return Math.max(score1(flat(x.name.join(''))),b.length<x.name.join('').length?score1(b)*.9:0)};
+  const nameScore=x=>{const b=x.name.filter((w,i)=>!i||!/^(star|gx|ex|v|vmax|vstar|g|gl|lv|niv|x)$/.test(w)).join('');return Math.max(several(x),score1(flat(x.name.join(''))),b.length<x.name.join('').length?score1(b)*.9:0)};
+  // Noms à plusieurs Pokémon, écrits sur plusieurs lignes : « Sulfura, Électhor et Artikodin GX »
+  const several=x=>{const w=x.name.filter(w=>w.length>3&&!/^(vmax|vstar|star)$/.test(w));if(w.length<2)return 0;const k=w.filter(w=>short.includes(w)).length;return k===w.length?1.05:k>1&&k>=w.length*.6?.75:0};
+  const short=L.filter(l=>l.length<34).join(' ');
   const score1=n=>{if(n.length<2)return 0;if(memo.has(n))return memo.get(n);let b=0;
     for(const l of L){if(l===n)b=Math.max(b,1);else if(n.length>=6&&l.includes(n)&&l.length<n.length+16)b=Math.max(b,.88);else if(n.length>=4&&l.startsWith(n))b=Math.max(b,.95-Math.min(.25,(l.length-n.length)*.012));else if(n.length>=4&&Math.abs(l.length-n.length)<=2){const d=dist(n,l,2);if(d<=2)b=Math.max(b,1-d/n.length)}}
     memo.set(n,b);return b};
@@ -676,7 +683,8 @@ function identify(ix,lines){
   }
   out.sort((a,b)=>b.s-a.s);
   const best=out[0];if(!best)return {list:[],sure:false};
-  const list=out.filter(x=>x.s>=best.s-(best.full&&best.name1>=.7?1.5:3));
+  // « Dracolosse » bien lu : on écarte « Draco », qui n'en est que le début
+  const bn=flat(best.name.join('')),list=out.filter(x=>{const n=flat(x.name.join(''));return x.s>=best.s-(best.full&&best.name1>=.7?1.5:3)&&(x===best||best.name1<1||n===bn||!bn.startsWith(n))});
   return {list,sure:list.length===1&&best.full&&best.name1>=.7};
 }
 // Langue de la carte d'après son texte, puis recherche dans le bon catalogue
@@ -779,11 +787,37 @@ function pickButtons(list,lang){
   return list.map(h=>{const x=el('button',null,{type:'button'}),im=el('img',null,{alt:''});x.append(im,`${h.c.name}, ${h.setName}, n° ${h.c.localId}`);
     showImg(im,h.c,false,()=>im.replaceWith(el('div','Sans image',{className:'noimg'})));x.onclick=()=>liveAdd(h,lang);return x});
 }
+// Compare l'image de la caméra aux illustrations du catalogue (couleurs et formes, en tout petit)
+const looks=new Map(),lkC=el('canvas',null,{width:20,height:28}),lkG=lkC.getContext('2d',{willReadFrequently:true});
+function sample(im,x,y,w,h){
+  lkG.drawImage(im,x,y,w,h,0,0,20,28);const d=lkG.getImageData(0,0,20,28).data,o=new Float32Array(1680);
+  for(let k=0;k<3;k++){let m=0,v=0;for(let i=0;i<560;i++)m+=d[i*4+k];m/=560;for(let i=0;i<560;i++){const a=d[i*4+k]-m;o[k*560+i]=a;v+=a*a}v=Math.sqrt(v*3)||1;for(let i=0;i<560;i++)o[k*560+i]/=v}
+  return o;
+}
+function lookOf(c){
+  if(!looks.has(c.id))looks.set(c.id,(async()=>{for(const u of imgUrls(c,false))try{const i=new Image();i.crossOrigin='anonymous';i.src=u;await i.decode();return sample(i,0,0,i.naturalWidth,i.naturalHeight)}catch{}return null})());
+  return looks.get(c.id);
+}
+async function lookAlike(list,src){
+  const W=src.width,H=src.height,views=[];
+  for(const k of [.72,.79,.86,.93,1])for(const dx of [-.04,0,.04])for(const dy of [-.04,0,.04]){const w=W*k,h=Math.min(H,w/.717);views.push(sample(src,(W-w)/2+dx*W,(H-h)/2+dy*H,w,h))}
+  const L=list.slice(0,220),out=[];let i=0;
+  await Promise.all([...Array(8)].map(async()=>{while(i<L.length){const h=L[i++],a=await Promise.race([lookOf(h.c),sleep(6000)]);if(!a)continue;let b=-1;for(const v of views){let t=0;for(let j=0;j<1680;j++)t+=a[j]*v[j];if(t>b)b=t}out.push({h,r:b})}}));
+  return out.sort((a,b)=>b.r-a.r);
+}
 // Nom reconnu mais numéro illisible (promos, vieilles cartes) : on le tape, les cartes correspondantes s'affichent
 function liveNumber(list,lang,name){
-  livePick([]);live.asking=name;const b=$('lvpick'),box=el('div',null,{className:'lvnum'}),i=el('input',null,{id:'lvnum',placeholder:'053, SM60…',autocomplete:'off'}),res=el('div',null,{className:'lvres'});
-  const fill=()=>{const v=normNum(i.value.split('/')[0].replace(/^\s*(svp|mep)/i,'').replace(/[^a-z0-9]/gi,'')),l=v?list.filter(h=>h.num===v||h.num.replace(/^[A-Z]+/,'')===v):[];res.replaceChildren(...pickButtons(l.slice(0,12),lang));if(v&&!l.length)res.append(el('span','Aucune carte de ce nom avec ce numéro.'))};
-  i.oninput=fill;box.append(el('label',`Numéro de ${list[0].c.name}, écrit en bas`,{htmlFor:'lvnum'}),i);b.replaceChildren(box,res);
+  livePick([]);live.asking=name;const b=$('lvpick'),box=el('div',null,{className:'lvnum'}),alike=el('span','Je compare les illustrations…'),photo=el('canvas',null,{width:lvC.width,height:lvC.height}),i=el('input',null,{id:'lvnum',placeholder:'053, SM60…',autocomplete:'off'}),res=el('div',null,{className:'lvres'});
+  const sig0=live.sig;let best=null;photo.getContext('2d').drawImage(lvC,0,0);lookAlike(list,photo).then(o=>{live.alike=o;if(live.asking!==name)return;
+    // Une illustration nettement plus ressemblante que toutes les autres : on l'ajoute, sinon on demande
+    const t=o[0],k=t&&key(t.h.c.id,lang);
+    if(t&&!i.value&&list.length<=220&&t.h.name1>=.8&&t.r>=.6&&t.r-(o[1]?.r||0)>=.15&&gap(live.sig,sig0)<28){
+      if(live.seen.has(k)){live.last=live.seen.get(k);live.typed=name;live.skip=live.sig;livePick(null);liveLast(true);hint('Déjà dans le lot. Touche +1 si c\'est un autre exemplaire.')}
+      else{liveAdd(t.h,lang);hint('Reconnue à son illustration : vérifie que c\'est bien elle.')}
+      return}
+    best=o.slice(0,6).map(x=>x.h);if(!best.length)alike.textContent='Tape le numéro pour voir les cartes.';fill()});
+  const fill=()=>{const v=normNum(i.value.split('/')[0].replace(/^\s*(svp|mep)/i,'').replace(/[^a-z0-9]/gi,'')),l=v?list.filter(h=>h.num===v||h.num.replace(/^[A-Z]+/,'')===v):[];res.replaceChildren(...(v?pickButtons(l.slice(0,12),lang):best?pickButtons(best,lang):[alike]));if(v&&!l.length)res.append(el('span','Aucune carte de ce nom avec ce numéro.'))};
+  i.oninput=fill;box.append(el('label',`${list[0].c.name} : touche ta carte, ou tape son numéro`,{htmlFor:'lvnum'}),i);b.replaceChildren(box,res);fill();
 }
 const lvC=el('canvas'),lvS=el('canvas',null,{width:24,height:33});
 function grab(){ // la partie de l'image visible dans le cadre, avec un peu de marge
@@ -796,7 +830,7 @@ function grab(){ // la partie de l'image visible dans le cadre, avec un peu de m
 }
 const gap=(a,b)=>{if(!a||!b)return 99;let s=0;for(let i=0;i<a.length;i++)s+=Math.abs(a[i]-b[i]);return s/a.length};
 async function liveLoop(run){
-  let prev=null,since=Date.now(),vote='',amb='',nAmb=0,numb='',nNumb=0,fails=0;
+  let prev=null,since=Date.now(),vote='',amb='',nAmb=0,numb='',nNumb=0,fails=0,acc=[],accSig=null;
   while(live.on&&run===live.run){
     const sig=grab(),moving=gap(sig,prev)>14;prev=sig;
     if(!sig||document.hidden||document.activeElement?.id==='lvnum'){await sleep(250);continue}
@@ -807,23 +841,40 @@ async function liveLoop(run){
     try{lignes=await ocr(await createImageBitmap(lvC),true);if(run!==live.run)return;r=lignes.length?await recognise(lignes):null;fails=0}
     catch{if(run!==live.run)return;if(++fails>2){hint('Le lecteur ne répond pas. Vérifie ta connexion, puis relance le scan.');return}await sleep(1000);continue}
     if(run!==live.run)return;live.sig=sig;
+    // Le nom est lu sur une image, le numéro sur une autre : on met en commun les lectures de la même carte
+    if(!lignes.length||gap(sig,accSig)>28)acc=[];
+    if(lignes.length){accSig=sig;acc.push(lignes);if(acc.length>4)acc.shift();if(!r?.found.sure&&acc.length>1){const c=await recognise(acc.flat());if(run!==live.run)return;if(c.found.sure&&(!r?.found.list.length||r.found.list.some(h=>h.c.id===c.found.list[0].c.id)))r=c}}
     const l=r?.found.list||[],top=l[0];
-    if(!top){vote='';if(lignes.length<3)live.ban='';if(!live.asking)hint(lignes.length>3?'Je lis mal. Mets la carte à plat, sans reflet, et remplis le cadre.':'Place une carte dans le cadre.');await sleep(60);continue}
+    if(!top){vote='';if(lignes.length<3)live.ban='';if(!live.asking)hint(lignes.length>3?'Je lis mal. Si c\'est flou, recule le téléphone et monte le zoom. S\'il fait sombre, allume le flash.':'Place une carte dans le cadre.');await sleep(60);continue}
     const id=key(top.c.id,r.lang);if(id===live.ban){live.skip=sig;continue}live.ban='';
     const known=l.length<9&&l.map(h=>live.seen.get(key(h.c.id,r.lang))).find(Boolean);
     if(known&&(r.found.sure||l.length>1)){livePick(null);if(live.last!==known){live.last=known;liveLast(true)}hint(live.again?'Déjà dans le lot. Touche +1 si c\'est un autre exemplaire.':'Ajoutée. Carte suivante !');live.skip=sig;continue}
     if(r.found.sure){if(top.name1>=.88||vote===id)liveAdd(top,r.lang);else vote=id;continue}
     vote='';const k=l.map(h=>h.c.id).join();if(k===amb)nAmb++;else{amb=k;nAmb=1}
-    if(!top.full&&l.length>8){const n='n° '+top.c.name;if(n===live.typed&&gap(sig,live.skip)<25){hint('Ajoutée. Carte suivante !');await sleep(200);continue}if(n===numb)nNumb++;else{numb=n;nNumb=1}if(nNumb>=4){if(live.asking!==n)liveNumber(l,r.lang,n);hint('Je ne lis pas le numéro : tape-le ci-dessous.');await sleep(300);continue}}
+    if(!top.full&&l.length>8){const n='n° '+top.c.name;if(n===live.typed&&gap(sig,live.skip)<25){hint('Ajoutée. Carte suivante !');await sleep(200);continue}if(n===numb)nNumb++;else{numb=n;nNumb=1}if(nNumb>=2){if(live.asking!==n)liveNumber(l,r.lang,n);hint('Numéro illisible : touche ta carte ci-dessous.');await sleep(300);continue}}
     if(l.length<9&&nAmb>=(top.full?2:4)){if(live.asking!==k)livePick(l,r.lang);hint('Plusieurs cartes possibles : touche la bonne.')}
-    else if(!live.asking)hint(top.full?'Presque… ne bouge plus.':`${top.c.name} ? Approche un peu pour que je lise le numéro en bas. Pour une promo, montre bien « SVP » et son numéro.`);
+    else if(!live.asking)hint(top.full?'Presque… ne bouge plus.':`${top.c.name} ? Je cherche le numéro en bas. Si c'est flou, recule et monte le zoom.`);
   }
 }
 async function liveCam(){
-  const s=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:2560},height:{ideal:1440}}});
+  const s=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:3840},height:{ideal:2160}}});
   if(!live.on){s.getTracks().forEach(t=>t.stop());return}
   live.stream?.getTracks().forEach(t=>t.stop());live.stream=s;$('lvcam').srcObject=s;await $('lvcam').play();
+  const t=s.getVideoTracks()[0],caps=t.getCapabilities?.()||{};if(caps.focusMode?.includes?.('continuous'))t.applyConstraints({advanced:[{focusMode:'continuous'}]}).catch(()=>{});
+  // De très près, l'appareil photo ne fait plus la mise au point : avec le zoom, on peut rester à 15-20 cm
+  const petit=Math.min($('lvcam').videoWidth,$('lvcam').videoHeight),touch=matchMedia('(pointer:coarse)').matches;
+  setZoom(load('pk-zoom',0)||(!touch?1:petit>=2000?2:petit>=1400?1.5:1));
+  $('lvflash').hidden=!caps.torch&&!touch;if(live.flash)setFlash(true);
 }
+const ZOOMS=[1,1.5,2,3];
+function setZoom(z){live.zoom=z;$('lvcam').style.transform=z>1?`scale(${z})`:'';$('lvzoom').textContent='Zoom ×'+String(z).replace('.',',')}
+$('lvzoom').onclick=()=>{setZoom(ZOOMS[(ZOOMS.indexOf(live.zoom)+1)%ZOOMS.length]);try{localStorage.setItem('pk-zoom',live.zoom)}catch{}};
+async function setFlash(on){
+  const t=live.stream?.getVideoTracks()[0];if(!t)return;
+  try{await t.applyConstraints({advanced:[{torch:on}]});live.flash=on}catch{live.flash=false;hint('Ton navigateur ne permet pas d\'allumer le flash ici.')}
+  $('lvflash').setAttribute('aria-pressed',live.flash);
+}
+$('lvflash').onclick=()=>setFlash(!live.flash);
 $('live').onclick=async()=>{
   closeHist();const run=++live.run;Object.assign(live,{on:true,last:null,sig:null,skip:null,ban:'',again:false,added:0});live.seen=new Map(lot.filter(x=>x.id).map(x=>[key(x.id,x.lang),x]));
   $('livedlg').showModal();livePick(null);liveLast();liveSum();hint('Ouverture de la caméra…');
@@ -835,7 +886,7 @@ $('live').onclick=async()=>{
   if(run!==live.run)return;hint('Place une carte dans le cadre.');liveLoop(run);
 };
 $('lvend').onclick=()=>$('livedlg').close();
-$('livedlg').onclose=()=>{live.on=false;live.run++;live.stream?.getTracks().forEach(t=>t.stop());live.stream=null;$('lvcam').srcObject=null;live.lock?.release().catch(()=>{});live.lock=null;livePick(null);if(live.added)go('lot')};
+$('livedlg').onclose=()=>{live.on=false;live.flash=false;$('lvflash').setAttribute('aria-pressed','false');live.run++;live.stream?.getTracks().forEach(t=>t.stop());live.stream=null;$('lvcam').srcObject=null;live.lock?.release().catch(()=>{});live.lock=null;livePick(null);if(live.added)go('lot')};
 // Au retour sur l'appli, la caméra peut avoir été coupée par le téléphone
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&live.on&&live.stream){if(live.stream.getVideoTracks()[0]?.readyState!=='live')liveCam().catch(()=>hint('La caméra s\'est coupée. Relance le scan.'));else $('lvcam').play().catch(()=>{})}});
 
@@ -865,6 +916,12 @@ document.addEventListener('click',async e=>{
   try{const r=await fetch('/ouvrir',{method:'POST',headers:{'X-Estimateur':'1'},body:a.href});if(!r.ok)throw 0;$('linkmsg').textContent='Page ouverte dans ton navigateur habituel.'}
   catch{$('linkmsg').textContent='Le lien ne s\'est pas ouvert : relance l\'application.'}
 });
+// Appli sur l'écran d'accueil d'un iPhone : les sites s'ouvraient dans une mini-fenêtre sans tes connexions, on ouvre le vrai Safari
+document.addEventListener('click',e=>{
+  const a=e.target.closest?.('#sources a[href^="https://"]');if(!a||!navigator.standalone||!(+(navigator.userAgent.match(/OS (\d+)_/)||[])[1]>=17))return;
+  e.preventDefault();location.href='x-safari-'+a.href;
+});
+$('cmcopy').onclick=async()=>{const b=$('cmcopy'),t=b.textContent;try{await navigator.clipboard.writeText($('l-cmh').href);b.textContent='Lien copié : colle-le dans Safari ou Chrome'}catch{b.textContent='Copie impossible'}setTimeout(()=>b.textContent=t,3500)};
 if(web)setTimeout(()=>index('fr').catch(()=>{}),300);
 if(location.protocol==='file:'){$('linkmsg').textContent='Ouvre l\'estimateur avec l\'application : ici, la cote française est absente et Cardmarket peut bloquer les liens.';$('linkmsg').className='bad'}
 settings();renderLot();pump();if(onMac)openCarnet();else navigator.storage?.persist?.().catch(()=>{});index('fr').catch(()=>{});
