@@ -87,9 +87,24 @@ export async function voir(image, large) {
   const ordre = [...best.keys()].sort((a, b) => best[b] - best[a]).slice(0, 80), t = ordre[0];
   const jumelle = a => { let s = 0; for (let d = 0; d < D; d++) s += E[a * D + d] * E[t * D + d]; return s / 64516 > .8; };
   // s : ressemblance, j : même illustration que la première (réédition)
-  return ordre.map(a => ({ id: m.ids[a], s: best[a], j: a === t || jumelle(a) }));
+  return ordre.map(a => ({ id: m.ids[a], s: best[a], j: a === t || jumelle(a), v: ou[a] }));
 }
-if (!self.document) self.onmessage = async ({ data: { n, image, large } }) => {
-  try { const r = image ? await voir(image, large) : (await preparer(), []); image?.close?.(); self.postMessage({ n, r }); }
+// Ajuste finement le cadre (taille, position, inclinaison) sur une carte déjà reconnue, pour découper sa photo
+export async function cadrer(image, id, v) {
+  const { D, moy, M, E, ids } = await preparer(), a = ids.indexOf(id); if (a < 0) return v;
+  const CY = Math.round(CX * image.height / image.width), c = self.document ? document.createElement('canvas') : new OffscreenCanvas(CX, CY); c.width = CX; c.height = CY;
+  const g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; g.drawImage(image, 0, 0, CX, CY);
+  const px = g.getImageData(0, 0, CX, CY).data, p = new Float32Array(W * H * 3), o = new Float32Array(F);
+  const note = ([s, dx, dy, r]) => {
+    const L = s * CX, cs = Math.cos(r), sn = Math.sin(r); p.fill(0);
+    for (let j = 0; j < H * 2; j++) for (let i = 0; i < W * 2; i++) { const x = ((i + .5) / (W * 2) - .5) * L, z = ((j + .5) / (H * 2) - .5) * L * 1.39, X = Math.min(CX - 1, Math.max(0, x * cs - z * sn + (.5 + dx) * CX | 0)), Y = Math.min(CY - 1, Math.max(0, x * sn + z * cs + (.5 + dy) * CY | 0)), q = (Y * CX + X) * 4, k = ((j >> 1) * W + (i >> 1)) * 3; p[k] += px[q] / 4; p[k + 1] += px[q + 1] / 4; p[k + 2] += px[q + 2] / 4; }
+    brut(p, o); let t = 0, m = 0; for (let d = 0; d < D; d++) { let e = 0; for (let i = 0; i < F; i++) e += M[d * F + i] * (o[i] - moy[i]); m += e * e; t += e * E[a * D + d]; } return t / (Math.sqrt(m) * 254 || 1);
+  };
+  let b = [v[0], v[1], v[2], 0], n = note(b);
+  for (const k of [.03, .015, .008]) for (let tour = 0; tour < 3; tour++) { const avant = n; for (let i = 0; i < 4; i++) for (const s of [-1, 1]) for (let q = 0; q < 3; q++) { const t = [...b]; t[i] += s * k; const m = note(t); if (m <= n) break; n = m; b = t; } if (n === avant) break; }
+  return b;
+}
+if (!self.document) self.onmessage = async ({ data: { n, image, large, id, v } }) => {
+  try { const r = id ? await cadrer(image, id, v) : image ? await voir(image, large) : (await preparer(), []); image?.close?.(); self.postMessage({ n, r }); }
   catch (e) { self.postMessage({ n, erreur: e.message }); }
 };
