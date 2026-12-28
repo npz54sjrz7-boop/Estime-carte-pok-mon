@@ -70,16 +70,20 @@ def poketrace(chemin, **q):
                 return json.load(r)
         except urllib.error.HTTPError as e:
             # Formule gratuite : une demande toutes les deux secondes
-            if e.code != 429 or essai == 2 or int(e.headers.get('Retry-After') or 2) > 5: raise RuntimeError(f'PokeTrace {e.code}')
+            if e.code != 429 or essai == 2 or int(e.headers.get('Retry-After') or 2) > 5: raise RuntimeError(f'PokeTrace {e.code} ' + e.read(300).decode('utf-8', 'replace').replace(cle, '***'))
             time.sleep(int(e.headers.get('Retry-After') or 2) + .2)
 
 def ventes(cm, nom, numero):
-    chiffres = lambda n: str(n or '').split('/')[0].lstrip('0').lower()
-    par = 'fiche'
-    cartes = poketrace('cards', cardmarket_ids=cm, limit=10)['data'] if cm else []
-    if not cartes and nom:
-        par = 'nom'
-        cartes = [c for c in poketrace('cards', search=nom, card_number=numero, limit=20)['data'] if chiffres(c.get('cardNumber')) == chiffres(numero)]
+    # numero : "104/110" ; la formule gratuite ne permet pas la recherche par fiche Cardmarket
+    def morceaux(n): return [x.strip().lstrip('0').lower() for x in str(n or '').split('/')]
+    voulu = morceaux(numero)
+    cartes = [c for c in poketrace('cards', search=nom, market='US', product_type='single', card_number=numero, limit=20)['data']
+              if morceaux(c.get('cardNumber'))[:len(voulu)] == voulu]
+    if not cartes:
+        cartes = [c for c in poketrace('cards', search=nom, market='US', product_type='single', limit=100)['data']
+                  if morceaux(c.get('cardNumber'))[:len(voulu)] == voulu]
+    cartes.sort(key=lambda c: str((c.get('refs') or {}).get('cardmarketId')) != cm)
+    par = 'nom'
     res = []
     for c in cartes[:3]:
         d = poketrace('cards/' + c['id'])['data']
@@ -103,7 +107,7 @@ class handler(BaseHTTPRequestHandler):
             return self.repondre(400, {'erreur': 'demande incorrecte'}, 0)
         except Exception as e:
             print('erreur', type(e).__name__, e)
-            return self.repondre(502, {'erreur': 'source indisponible'}, 0)
+            return self.repondre(502, {'erreur': 'source indisponible', 'detail': str(e)[:200] if 'cm' in q else ''}, 0)
         self.repondre(200, r, garde)
     def repondre(self, code, r, garde):
         corps = json.dumps(r, ensure_ascii=False).encode()
