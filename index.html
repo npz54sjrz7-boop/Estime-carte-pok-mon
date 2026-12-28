@@ -91,7 +91,6 @@ body.drop::after{content:"Dépose la photo de la carte";position:fixed;inset:14p
 <div><label for="variant">Version</label><select id="variant"></select></div>
 <div id="stampbox"><label for="stamp">Marque du tampon</label><input id="stamp" list="stamps" placeholder="Prerelease, Staff…"><datalist id="stamps"></datalist></div>
 <div id="edbox"><label for="edition">Édition</label><select id="edition"><option value="unl">Illimitée</option><option value="first">Édition 1</option></select></div>
-<div id="multbox"><label for="mult">Multiplicateur édition 1</label><input id="mult" type="number" min="1" step="0.1"></div>
 <div><label for="extra">Détail (facultatif)</label><input id="extra" placeholder="signée, erreur…"></div>
 </div>
 <p id="edmsg" class="mut" role="status"></p><p id="varmsg" class="mut" role="status"></p><p id="cm"></p><p id="warn" class="bad" role="status"></p><label id="forcebox" hidden><input type="checkbox" id="force" style="width:auto"> Utiliser quand même ce prix Cardmarket</label>
@@ -100,9 +99,6 @@ body.drop::after{content:"Dépose la photo de la carte";position:fixed;inset:14p
 <section class="price"><h2>Estimation</h2>
 <div id="big" aria-live="polite"></div><p id="range"></p><p id="conf"></p>
 <div class="bar"><button id="addlot" class="main" type="button">Ajouter au lot</button><button id="save" type="button">Enregistrer dans l'historique</button></div><p id="lotmsg" role="status"></p>
-<details><summary>Réglages du calcul</summary>
-<p class="mut">La cote de départ vaut pour une carte Near Mint. Pour un autre état, elle est multipliée par le coefficient ci-dessous. Ce sont des hypothèses, à ajuster si elles te semblent fausses.</p>
-<div class="row" id="settings"></div><div class="bar"><button id="reset">Rétablir les réglages</button></div></details>
 </section>
 
 <section><h2>Voir les prix du moment</h2>
@@ -120,7 +116,6 @@ body.drop::after{content:"Dépose la photo de la carte";position:fixed;inset:14p
 <dialog id="teldlg"><h2>Sur ton téléphone</h2><div id="telbody"></div><div class="bar"><button id="telon" class="main" type="button">Activer</button><button id="teloff" type="button">Désactiver l'accès</button><button id="telclose" type="button">Fermer</button></div></dialog>
 <script>
 /*ENGINE*/
-const DEFAULTS={c:{NM:1,EX:.8,GD:.6,LP:.45,PL:.3,PO:.2}};
 function quantile(a,p){const s=[...a].sort((x,y)=>x-y),i=(s.length-1)*p,l=Math.floor(i);return s[l]+(s[Math.ceil(i)]-s[l])*(i-l)}
 // Fiche Cardmarket douteuse : partagée avec une autre carte, ou écart de plus de 3 avec le prix américain
 function suspect(cm,us,shared){
@@ -131,15 +126,13 @@ function suspect(cm,us,shared){
 }
 // Carte française : cote française uniquement. Carte anglaise : moyenne Cardmarket.
 // haut : la cote dépasse de loin la moyenne Cardmarket, signe d'une annonce isolée (ne change pas le prix)
-function estimate({cm,crew=null,mult=1,cond,cfg,haut=false}){
-  const k=cfg.c[cond]*mult;let mid,lo,hi,why;
-  if(crew){mid=crew.eur*k;lo=mid*.9;hi=mid*1.1;why=crew.fr?'premier prix demandé pour une carte française Near Mint sur Cardmarket':'cote Cardmarket qui n\'est pas propre au français'}
-  else if(cm.length){mid=quantile(cm,.5)*k;lo=Math.min(mid*.9,Math.min(...cm)*k);hi=Math.max(mid*1.1,Math.max(...cm)*k);why='moyenne Cardmarket, toutes langues et tous états'}
-  else return null;
-  const notes=[why];
-  if(cond!=='NM')notes.push('état déduit par coefficient');
-  if(mult!==1){notes.push('édition 1 déduite par multiplicateur');lo/=1.4;hi*=1.6}
-  return {lo,mid,hi,why:notes.join(', '),conf:crew?.fr&&cond==='NM'&&mult===1&&!haut?'moyenne':'faible'};
+// Aucun coefficient : la cote est celle d'une carte Near Mint, elle ne sert donc que pour cet état
+function estimate({cm,crew=null,cond,haut=false}){
+  if(cond!=='NM')return null;
+  if(crew)return {lo:crew.eur*.9,mid:crew.eur,hi:crew.eur*1.1,why:crew.fr?'premier prix demandé pour une carte française Near Mint sur Cardmarket':'cote Cardmarket qui n\'est pas propre au français',conf:crew.fr&&!haut?'moyenne':'faible'};
+  if(!cm.length)return null;
+  const mid=quantile(cm,.5);
+  return {lo:Math.min(mid*.9,...cm),mid,hi:Math.max(mid*1.1,...cm),why:'moyenne Cardmarket, toutes langues et tous états',conf:'faible'};
 }
 /*END*/
 const $=id=>document.getElementById(id),API='https://api.tcgdex.net/v2/';
@@ -149,7 +142,7 @@ const eur=x=>x.toLocaleString('fr-FR',{style:'currency',currency:'EUR'});
 const el=(t,txt,attrs={})=>{const e=document.createElement(t);if(txt!=null)e.textContent=txt;for(const k in attrs)e[k]=attrs[k];return e};
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
 const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return false}};
-let cfg=load('pk-cfg',structuredClone(DEFAULTS)),hist=load('pk-hist',[]),card=null,last=null,req=0;
+let hist=load('pk-hist',[]),card=null,last=null,req=0;
 // --- Bonne fiche Cardmarket : même nom et mêmes attaques dans le catalogue officiel, puis ordre des numéros ---
 const flat=t=>t.normalize('NFD').toLowerCase().replace(/[^a-z0-9]/g,'');
 const cmName=t=>flat(t.replace(/ \[[^\]]*\]$/,'').toLowerCase().replace(/gold star|★|☆/g,'star').replace(/delta species|δ|\(.*?\)/g,'').replace(/lv\.? ?x|level x/g,'lvx').replace(/\blv\.? ?\d+/g,''));
@@ -312,7 +305,6 @@ async function search(){
 let typing;const later=()=>{clearTimeout(typing);typing=setTimeout(search,250)};
 $('search').onsubmit=e=>{e.preventDefault();clearTimeout(typing);search()};
 $('q').oninput=$('num').oninput=later;$('lang').onchange=search;
-const mults=load('pk-mult',{});
 async function pick(id,lang,first){
   const me=++req;$('msg').textContent='Chargement de la carte… (jusqu\'à 30 secondes la première fois de la journée)';
   let c;try{c=await get(lang+'/cards/'+encodeURIComponent(id))}catch(err){if(me===req)$('msg').textContent='Carte indisponible ('+err.message+').';return}
@@ -338,7 +330,6 @@ async function pick(id,lang,first){
   const v=c.variants||{};$('variant').replaceChildren(new Option('Normale','normal'),new Option('Holo','holo'),new Option('Reverse','rev'),new Option('Avec tampon (stamp)','stamp'));
   $('variant').value=baseVariant();$('stamp').value='';
   const ed=ED1SETS.has(c.set.id)&&v.firstEdition!==false;$('edbox').hidden=!ed;$('edition').value=first&&ed?'first':'unl';
-  const auto=lang==='fr'?0:usRatio();$('mult').value=mults[c.id]??(auto?auto.toFixed(1):'');
   $('extra').value='';
   render();$('work').scrollIntoView({behavior:'smooth'});
 }
@@ -359,12 +350,6 @@ const listed=x=>{const v=card.variants||{},t=Object.keys(card.pricing?.tcgplayer
   return x===baseVariant()||(x==='rev'?v.reverse||t.some(k=>/reverse/i.test(k)):x==='holo'?v.holo||t.some(k=>/^holo|-holo/i.test(k)&&!/reverse/i.test(k)):v.normal)};
 const stampInfo=()=>{const t=$('stamp').value.trim(),k=STAMPS.find(x=>x[0].toLowerCase()===t.toLowerCase());return k?[k[1],k[2]]:t?['"'+t.replace(/"/g,'')+'"',t]:['(stamp,stamped,tampon,tamponnee)','stamp']};
 const isFirst=()=>!$('edbox').hidden&&$('edition').value==='first';
-// Écart édition 1 / illimitée sur le marché américain, seul endroit où les deux prix sont séparés
-function usRatio(){
-  const t=card.pricing?.tcgplayer;if(!t)return 0;
-  const p=x=>{const k=Object.keys(t).find(k=>x.test(k)&&t[k]?.marketPrice>0);return k?t[k].marketPrice:0};
-  const a=p(/^1st/i),b=p(/^unlimited/i);return a&&b&&a/b>=1.1&&a/b<=15?a/b:0;
-}
 const cmSearch=()=>'https://www.cardmarket.com/fr/Pokemon/Products/Search?searchString='+encodeURIComponent(card.name);
 const cmLink=why=>{const id=card.pricing?.cardmarket?.idProduct;return id&&!why&&$('variant').value!=='stamp'?'https://www.cardmarket.com/fr/Pokemon/Products?idProduct='+id+'&language='+(card.lang==='fr'?2:1)+'&minCondition='+{NM:2,EX:3,GD:4,LP:5,PL:6,PO:7}[$('cond').value]+($('edbox').hidden?'':'&isFirstEd='+(isFirst()?'Y':'N'))+($('variant').value==='rev'?'&isReverseHolo=Y':''):cmSearch()};
 function links(){
@@ -392,15 +377,13 @@ function render(){
   if(us&&!fr)$('cm').append(`Contrôle américain, hors calcul : ${eur(us)}. `);
   $('warn').textContent=why&&fr?`Repère Cardmarket douteux : ${why}. Il ne compte pas dans l'estimation.`:haut?'Attention : cette cote française vient d\'une seule annonce, plus de 3 fois au-dessus du repère Cardmarket. Vérifie les ventes réussies avant de t\'y fier.':why?`Fiche Cardmarket douteuse : ${why}. ${cm.length?'Tu as choisi de l\'utiliser.':'Elle est exclue du calcul.'+(crew?' La cote française la remplace.':' Regarde les prix du moment ci-dessous.')}`:'';
   $('forcebox').hidden=!why||!!crew||fr;
-  const first=isFirst(),k=+$('mult').value,guess=first&&k>=1,drop=(first&&!guess)||va==='stamp'||!listed(va);
-  $('multbox').hidden=!first;
+  const first=isFirst(),cond=$('cond').value,drop=first||va==='stamp'||!listed(va);
   $('edmsg').textContent=!first?($('edbox').hidden||crew||fr?'':'Illimitée : la moyenne Cardmarket peut contenir des éditions 1, donc être un peu haute.')
-    :guess?`Édition 1 : les cotes ne la distinguent pas. Je les multiplie par ${k.toLocaleString('fr-FR')} ${mults[card.id]?'(ton réglage)':'(écart constaté aux États-Unis)'}.`
-    :fr?'Édition 1 : aucune cote française ne la sépare de l\'illimitée. Tu peux indiquer toi-même un multiplicateur.':'Édition 1 : aucun écart de prix fiable pour cette carte. Tu peux indiquer toi-même un multiplicateur.';
-  const plain=estimate({cm,crew,cond:$('cond').value,cfg,haut});
-  last=drop?null:estimate({cm,crew,mult:guess?k:1,cond:$('cond').value,cfg,haut});
+    :'Édition 1 : aucune cote ne la sépare de l\'illimitée, donc pas de prix automatique.';
+  const plain=estimate({cm,crew,cond,haut});
+  last=drop?null:plain;
   $('save').disabled=!last;
-  if(!last){$('big').textContent=fr?'Pas de cote française':'Pas de cote fiable';$('range').textContent=(!plain||first?'':va==='stamp'?`Sans tampon, cette carte est estimée à ${eur(plain.mid)}. `:`Si cette version existe bien, ${fr?'la cote française':'la moyenne Cardmarket'} donne environ ${eur(plain.mid)}. `)+'Regarde les prix du moment ci-dessous, en priorité les ventes réussies eBay.';$('conf').textContent='';return}
+  if(!last){$('big').textContent=cond!=='NM'?'Pas de cote pour cet état':fr?'Pas de cote française':'Pas de cote fiable';$('range').textContent=(cond!=='NM'?`Les cotes disponibles ne concernent que l'état Near Mint, pas ${CONDS[cond]}. `:!plain||first?'':va==='stamp'?`Sans tampon, cette carte est estimée à ${eur(plain.mid)}. `:`Si cette version existe bien, ${fr?'la cote française':'la moyenne Cardmarket'} donne environ ${eur(plain.mid)}. `)+'Regarde les prix du moment ci-dessous, en priorité les ventes réussies eBay.';$('conf').textContent='';return}
   $('big').textContent=eur(last.mid);$('range').textContent=`Fourchette : ${eur(last.lo)} à ${eur(last.hi)}`;
   $('conf').textContent=`Fiabilité ${last.conf} : ${last.why}. Compare avec les ventes réussies eBay.`;
 }
@@ -454,16 +437,8 @@ $('csv').onclick=()=>{
   const t='\ufeffDate;Carte;État;Bas;Estimation;Haut;Fiabilité\n'+hist.map(h=>[h.date.slice(0,10),h.carte,h.etat,n(h.lo),n(h.mid),n(h.hi),h.conf].map(q).join(';')).join('\n');
   const a=el('a',null,{href:URL.createObjectURL(new Blob([t],{type:'text/csv'})),download:'estimations-pokemon.csv'});a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 };
-function settings(){
-  $('settings').replaceChildren();
-  const add=(o,k,label,step)=>{const d=el('div'),i=el('input',null,{type:'number',min:0,step,value:o[k],id:'s-'+k});
-    i.oninput=()=>{if(i.value!==''&&+i.value>=0){o[k]=+i.value;store('pk-cfg',cfg);render()}};d.append(el('label',label,{htmlFor:'s-'+k}),i);$('settings').append(d)};
-  for(const k in cfg.c)add(cfg.c,k,'Coefficient '+k,.05);
-}
-$('reset').onclick=()=>{cfg=structuredClone(DEFAULTS);store('pk-cfg',cfg);settings();render()};
 for(const k in CONDS)$('cond').add(new Option(CONDS[k],k));
 for(const [k,t] of SRC)$('sources').append(el('a',t,{id:'l-'+k,target:'_blank',rel:'noopener'}));
-$('mult').oninput=()=>{const x=+$('mult').value;if(x>=1)mults[card.id]=x;else delete mults[card.id];store('pk-mult',mults);render()};
 $('edition').onchange=$('force').onchange=$('cond').onchange=$('variant').onchange=$('extra').oninput=$('stamp').oninput=render;
 for(const x of STAMPS)$('stamps').append(new Option(x[0],x[0]));
 // --- Scan : le Mac lit le texte de la photo, puis on retrouve la carte par numéro et par nom ---
@@ -544,5 +519,5 @@ document.addEventListener('click',async e=>{
 });
 if(web)setTimeout(()=>index('fr').catch(()=>{}),300);
 if(location.protocol==='file:'){$('linkmsg').textContent='Ouvre l\'estimateur avec l\'application : ici, la cote française est absente et Cardmarket peut bloquer les liens.';$('linkmsg').className='bad'}
-settings();renderHist();renderLot();index('fr').catch(()=>{});
+renderHist();renderLot();index('fr').catch(()=>{});
 </script></body></html>
