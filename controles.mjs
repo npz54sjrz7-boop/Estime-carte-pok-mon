@@ -137,7 +137,7 @@ export const SCAN = {
     { id: 'texte', t: 'Le petit texte', dit: 'Approche-toi du copyright en bas de la carte, le plus près possible en restant net.', s: 4, large: 1 },
     { id: 'sachet', t: 'Le dos du sachet', dit: 'Retourne le sachet et cadre tout ce qui est écrit.', s: 4 }],
   gradee: [
-    { id: 'recto', t: 'Le boîtier', dit: 'Pose le boîtier à plat, bien entier dans le cadre.', s: 4, slab: 1 },
+    { id: 'recto', t: 'Le boîtier', sombre: 1, dit: 'Pose le boîtier à plat, bien entier dans le cadre.', s: 4, slab: 1 },
     { id: 'etiquette', t: 'L\'étiquette', sombre: 1, dit: 'Approche-toi de l\'étiquette du haut.', s: 4, large: 1 },
     { id: 'qr', t: 'Le QR code', sombre: 1, dit: 'Montre le QR code. Il est souvent au dos.', s: 4, large: 1, qr: 1 },
     { id: 'reflet', t: 'Les reflets', dit: 'Recto visible. Garde le boîtier dans le cadre et bouge doucement le téléphone.', s: 8, bouge: 1, slab: 1 }] };
