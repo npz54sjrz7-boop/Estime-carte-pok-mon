@@ -84,6 +84,7 @@ async function mots(m, src, z) {
 
 // vif : image de la caméra, lue avec des tailles réduites pour aller vite
 export async function lire(fichier, vif) {
+  const tout = vif === 'tout'; if (tout) vif = false; // lire aussi le milieu de la carte
   const G = vif ? 640 : 960;
   const m = await preparer();
   let im;
@@ -106,7 +107,7 @@ export async function lire(fichier, vif) {
   const X = Math.max(0, x0 - mx), l = Math.min(c.width, x1 + mx) - X, haut = Math.max(0, y0 - my), bas = Math.min(c.height, y1 + my);
   // 2. Relire de près le haut (nom) et le bas (numéro)
   const lignes = [];
-  for (const [y, hh, taille] of [[haut, h * .2, vif ? 640 : 960], [bas - h * .17, h * .17, vif ? 1120 : 1440]])
+  for (const [y, hh, taille] of tout ? [[haut, h * .3, 960], [haut + h * .45, h * .3, 960], [haut + h * .7, h * .32, 960]] : [[haut, h * .2, vif ? 640 : 960], [bas - h * .17, h * .17, vif ? 1120 : 1440]])
   {
     const q = await zones(m, c, X, y, l, Math.min(hh, c.height - y), taille);
     // Caméra : on lit d'abord les zones qui ont la forme d'un numéro, et on s'arrête dès qu'il est trouvé
