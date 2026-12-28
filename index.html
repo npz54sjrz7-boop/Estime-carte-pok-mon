@@ -100,10 +100,10 @@ dialog ol{padding-left:20px}
 #livedlg select,#livedlg button:not(.sun){background-color:#ffffff1c;border-color:#ffffff38;color:#fff}#livedlg select option{color:#131c33}
 #lvview{position:relative;flex:1;min-height:0;overflow:hidden;background:#000;display:grid;place-items:center}#lvcam{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 #lvframe{position:relative;height:min(94%,calc(86vw / .717));aspect-ratio:.717;border:3px solid #ffffffb0;border-radius:16px;box-shadow:0 0 0 999px #0a0f1e80;transition:border-color .15s}#lvframe.ok{border-color:#5be08a;border-width:6px}#lvframe.ask{border-color:var(--sun)}
-#lvhint{position:absolute;left:12px;right:12px;bottom:10px;text-align:center;font-weight:600;text-shadow:0 1px 4px #000,0 0 12px #000}
-.lvbot{padding:10px 14px calc(12px + env(safe-area-inset-bottom));display:grid;gap:10px}
+#lvhint{position:absolute;left:12px;right:12px;top:10px;text-align:center;font-weight:600;text-shadow:0 1px 4px #000,0 0 12px #000}
+.lvbot{position:relative;padding:10px 14px calc(12px + env(safe-area-inset-bottom));display:grid;gap:10px}
 #lvlast{display:grid;grid-template-columns:44px minmax(0,1fr) auto auto;gap:10px;align-items:center;min-height:61px}#lvlast .who{line-height:1.3;overflow-wrap:anywhere}#lvlast .who span{color:#c3cce4;font-size:.86rem}#lvlast .who strong{display:block}
-#lvpick{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}#lvpick button{flex:0 0 96px;padding:6px;font-size:.74rem;line-height:1.25;font-weight:400;overflow-wrap:anywhere}#lvpick img,#lvpick .noimg{width:100%;aspect-ratio:.717;object-fit:cover;border-radius:5px;display:block;margin-bottom:4px}
+#lvpick{position:absolute;left:0;right:0;bottom:100%;z-index:2;background:#0a0f1ef2;padding:12px 14px;border-top:1px solid #ffffff2e;display:flex;gap:8px;overflow-x:auto}#lvpick:has(.lvnum){display:grid;gap:8px}.lvnum{display:grid;grid-template-columns:1fr 130px;gap:10px;align-items:center}.lvnum label{margin:0}.lvnum input{background:#ffffff1c;border-color:#ffffff38;color:#fff}.lvres{display:flex;gap:8px;overflow-x:auto}#lvpick button{flex:0 0 96px;padding:6px;font-size:.74rem;line-height:1.25;font-weight:400;overflow-wrap:anywhere}#lvpick img,#lvpick .noimg{width:100%;aspect-ratio:.717;object-fit:cover;border-radius:5px;display:block;margin-bottom:4px}
 .lvsum{display:flex;justify-content:space-between;align-items:center;gap:12px}#lvcount{font-variant-numeric:tabular-nums}
 .etat{width:auto;min-height:44px;padding:4px 32px 4px 10px;font-size:.9rem;margin:4px 6px 0 0;border-radius:9px}
 body.drop::after{content:"Dépose la photo de la carte";position:fixed;inset:14px;display:grid;place-items:center;border:3px dashed var(--sun);border-radius:20px;background:#101a33e6;color:#fff;font-size:1.4rem;font-weight:700;z-index:9}
@@ -309,12 +309,12 @@ function index(lang){
     const [all,ss,pocket]=await Promise.all([get(lang+'/cards'),get(lang+'/sets'),get(lang+'/series/tcgp')]);
     const S=new Map(ss.map(x=>[x.id,x])),no=new Set(pocket.sets.map(x=>x.id)),vocab=new Map(),cards=[];
     for(const c of all){const sid=c.id.slice(0,c.id.length-c.localId.length-1);if(no.has(sid)||!c.name)continue;
-      const st=S.get(sid);cards.push({c,setName:st?.name||sid,off:st?.cardCount?.official,num:normNum(c.localId),name:words(c.name),set:words(st?.name||'')});}
+      const st=S.get(sid);cards.push({c,sid,setName:st?.name||sid,off:st?.cardCount?.official,num:normNum(c.localId),name:words(c.name),set:words(st?.name||'')});}
     for(const x of cards)for(const w of [...x.name,...x.set])if(!vocab.has(w))vocab.set(w,sound(w));
     return {cards,vocab};
   })().catch(e=>{delete indexes[lang];throw e});
 }
-const normNum=x=>x.toUpperCase().replace(/^0+(?=.)/,'');
+const normNum=x=>x.toUpperCase().replace(/^([A-Z]*)0+(?=\d)/,'$1');
 // Pour un mot tapé : les mots connus qui lui ressemblent, avec leur écart
 const stem=w=>w.length>4?w.replace(/(es|e|s|x)$/,''):w; // obscur, obscure, obscurs
 function near(q,vocab,wide){
@@ -399,8 +399,11 @@ async function loadCard(id,lang){
     (async()=>{if(lang!=='fr')return;
       if(location.protocol==='file:'){crew={err:'Cote française indisponible : ouvre l\'estimateur avec l\'application.'};return}
       try{const x=await fetch('/cote?'+new URLSearchParams({nom:c.name,numero:num}));if(!x.ok)throw 0;
-        const key=n=>n.toUpperCase().split('/').map(p=>p.replace(/^0+(?=.)/,'')).join('/'),flat=t=>t.normalize('NFD').toLowerCase().replace(/[^a-z0-9]/g,'');
-        let l=(await x.json()).filter(y=>key(y.numero)===key(num));
+        const key=n=>n.toUpperCase().split('/').map(normNum).join('/'),flat=t=>t.normalize('NFD').toLowerCase().replace(/[^a-z0-9]/g,'');
+        // Numéros à lettres (RC24/RC25, HGSS3, SVP…) : TCG Crew ne les trouve que par le nom
+        const same=y=>{const a=key(y.numero.replace(/\s/g,'')),b=key(num.replace(/\s/g,''));return a===b||/^[A-Z]/.test(b)&&a.split('/')[0]===b.split('/')[0]&&flat(y.nom)===flat(c.name)};
+        let l=(await x.json()).filter(same);
+        if(!l.length&&/^[A-Z]/.test(num)){const z=await fetch('/cote?'+new URLSearchParams({nom:c.name,numero:' '}));if(z.ok)l=(await z.json()).filter(same)}
         if(l.length>1)l=l.filter(y=>flat(y.extension)===flat(c.set.name));
         const y=l.length===1?l[0]:null;
         crew=y&&y.cote_eur>0?{eur:y.cote_eur,source:y.source_cote,detail:y.detail_source,date:y.date_cote,page:y.page,fr:/fran/i.test(y.source_cote)}:{err:y?'TCG Crew connaît cette carte mais ne publie pas de cote aujourd\'hui. Regarde les prix du moment ci-dessous.':'Cette carte n\'est pas couverte par TCG Crew (surtout des cartes à 10 € et plus).'};
@@ -424,7 +427,10 @@ async function pick(id,lang,first,opt){
   if(opt){$('variant').value=opt.variant||baseVariant();$('stamp').value=opt.stamp||'';$('extra').value=opt.extra||'';if(ed)$('edition').value=opt.edition||'unl'}
   render();$('work').scrollIntoView({behavior:'smooth'});
 }
-const number=(c=card)=>/^\d+$/.test(c.localId)&&c.set.cardCount?.official?`${c.localId}/${c.set.cardCount.official}`:c.localId;
+// Promos numérotées sans total : « SVP 053 » est écrit sur la carte, jamais « 053/225 »
+const SOLO={svp:'SVP',mep:'MEP',np:'',basep:''};
+const label=(n,sid,off)=>!/^\d+$/.test(n)?n:sid in SOLO?(SOLO[sid]+' '+n).trim():off?`${n}/${off}`:n;
+const number=(c=card)=>label(c.localId,c.set.id,c.set.cardCount?.official);
 function cmPrices(c=card,va=$('variant').value){
   const p=c.pricing?.cardmarket;if(!p)return[];
   const x=va==='rev'?'-holo':'';
@@ -643,10 +649,16 @@ async function readPhoto(file,lab){
   }
   const r=await fetch('/photo',{method:'POST',headers:{'X-Estimateur':'1'},body:file});if(!r.ok)throw Error('photo');return (await r.json()).lignes;
 }
+// Numéro d'origine des cartes « Célébrations, Collection Classique »
+const OLDNUM=Object.fromEntries(Object.entries(IMGX).filter(([k])=>k.startsWith('cel25cc')).map(([k,v])=>[k,v.match(/\/(\d+)_/)?.[1]]));
 function identify(ix,lines){
-  const skip=/evolution|volution de|evolves|placez|put .* on/i,L=lines.filter(l=>!skip.test(l.texte)).map(l=>flat(l.texte.replace(/[☆★]/g,'star'))).filter(x=>x.length>1);
-  const all=lines.map(l=>l.texte).join('\n'),nums=[...all.matchAll(/([A-Z]{0,4}\d{1,3}[a-z]?)\s?\/\s?([A-Z]{0,4}\d{2,3})(?!\d)/g)].map(m=>[normNum(m[1]),normNum(m[2])]);
-  const promo=[...all.matchAll(/\b((?:SWSH|SM|XY|BW|HGSS|DP)\s?\d{2,3})\b/g)].map(m=>normNum(m[1].replace(/\s/,'')));
+  const skip=/evolution|volution de|evolves|placez|put .* on/i,L=lines.filter(l=>!skip.test(l.texte)).flatMap(l=>{const t=flat(l.texte.replace(/[☆★]/g,'star')),u=t.replace(/^(base|debase|niveau\d|stage\d|basic)(?=...)/,'');return u===t?[t]:[t,u]}).filter(x=>x.length>1);
+  const all=lines.map(l=>l.texte).join('\n').replace(/(?<=\d|TG|GG|SV|SM|SH|RC|XY|BW|DP|SS)[OoQ](?=\d)/g,'0').replace(/(?<![A-Z])(SH|AR|SL|RT|RC|TG|GG)[Il](?![A-Za-z])/g,'$11'),nums=[...all.matchAll(/([A-Z]{0,4}\d{1,3}[a-z]?)\s?\/\s?([A-Z]{0,4}\d{2,3})(?!\d)/g)].map(m=>[normNum(m[1]),normNum(m[2])]);
+  const promo=[...all.matchAll(/(?<![A-Z])((?:SWSH|SM|XY|BW|HGSS|DP|SH|SL|RT|AR)\s?\d{1,3}a?)(?![\d/])/g)].map(m=>normNum(m[1].replace(/\s/,'')));
+  // Promos à numéro seul (SVP FR 053, MEP 012, 003…) : le code et le numéro peuvent être lus séparément
+  const code=(all.match(/[S5]VP|(?<![A-Z])MEP/g)||[]).map(x=>x[0]==='M'?'mep':'svp'),lone=[...all.matchAll(/(?:[S5]VP|MEP)[\s.:-]*[A-Z]{0,2}[\s.:-]*(\d{3})(?!\d)/g)].map(m=>normNum(m[1]));
+  for(const l of lines){const m=l.texte.trim().match(/^[^A-Za-z0-9]*(\d{1,3})[^A-Za-z0-9]*$/);if(m&&(l.bas||m[1][0]==='0'))lone.push(normNum(m[1]));const f=l.texte.match(/(?:^|[^A-Za-z])(?:FR|EN)\s?(\d{3})\D*$/);if(f)lone.push(normNum(f[1]))}
+  const star=/promo/i.test(all);
   const memo=new Map(),joined=flat(all),mark=x=>x.name.some(w=>/^(gx|ex|vmax|vstar)$/.test(w)&&joined.includes('pokemon'+w))?2:x.name.some(w=>/^(gx|ex|vmax|vstar)$/.test(w)&&(L.includes(w)||L.includes(flat(x.name.join('')))))?3:0; // « GX » bien lu, à part ou collé au nom
   // Les symboles (étoile, GX, ex…) sont souvent mal lus : on compare aussi le nom sans eux
   const nameScore=x=>{const b=x.name.filter((w,i)=>!i||!/^(star|gx|ex|v|vmax|vstar|g|gl|lv|x)$/.test(w)).join('');return Math.max(score1(flat(x.name.join(''))),b.length<x.name.join('').length?score1(b)*.9:0)};
@@ -655,7 +667,10 @@ function identify(ix,lines){
     memo.set(n,b);return b};
   const out=[];
   for(const x of ix.cards){
-    const off=normNum(String(x.off??'')),full=nums.some(([a,t])=>a===x.num&&t===off)||promo.includes(x.num),half=!full&&nums.some(([a])=>a===x.num);
+    const off=normNum(String(x.off??'')),solo=x.sid in SOLO&&lone.includes(x.num),old=OLDNUM[x.c.id];
+    // TG01/TG30, GG, RC, SV, H : le préfixe suffit. Célébrations : la carte porte le numéro de l'originale
+    const full=nums.some(([a,t])=>a===x.num&&(t.replace(/^[A-Z]+/,'')===off||/^[A-Z]/.test(a))||old&&a===old)||promo.includes(x.num)||solo&&(code.includes(x.sid)||x.num.length>1&&/^0/.test(x.c.localId)&&!nums.length||star&&!nums.length&&x.sid==='basep');
+    const half=!full&&(solo||nums.some(([a])=>a===x.num));
     const s=nameScore(x);
     if(full||s>=.7)out.push({...x,s:s*10+(full?12:half?2:0)+mark(x)+(s>=.7?Math.min(x.name.join('').length,20)*.05:0),name1:s,full});
   }
@@ -680,7 +695,7 @@ async function scan(file){
     const {lang,found}=await recognise(lignes);if(me!==req)return;
     $('lang').value=lang;
     if(!found.list.length){$('msg').textContent='Carte non reconnue. Prends-la à plat, bien éclairée, sans reflet, avec le bas de la carte visible. Tu peux aussi taper son nom.';return}
-    const top=found.list[0];$('q').value=top.c.name;$('num').value=top.full?top.c.localId+(top.off?'/'+top.off:''):'';
+    const top=found.list[0];$('q').value=top.c.name;$('num').value=top.full?top.c.localId+(top.off&&!(top.sid in SOLO)&&/^\d/.test(top.c.localId)?'/'+top.off:''):'';
     if(found.sure){await pick(top.c.id,lang);$('msg').textContent=`Carte reconnue : ${top.c.name}, ${top.setName}. Vérifie que c'est bien la tienne, puis choisis son état.`}
     else{showCards(found.list.slice(0,60),lang,false);$('msg').textContent=(top.full?'Plusieurs cartes possibles':'Numéro illisible, mais le nom est reconnu')+` : choisis la tienne (${found.list.length}${found.list.length>60?', 60 affichées':''}).`}
   }catch(err){if(me===req)$('msg').textContent=err.message==='photo'?'La photo n\'a pas pu être lue. Essaie une autre photo ou réessaie.':'Connexion impossible. Réessaie.'}
@@ -749,17 +764,26 @@ function beep(){
   const o=a.createOscillator(),g=a.createGain();o.frequency.value=1100;g.gain.setValueAtTime(.12,a.currentTime);g.gain.exponentialRampToValueAtTime(.001,a.currentTime+.13);o.connect(g).connect(a.destination);o.start();o.stop(a.currentTime+.14);
 }
 function liveAdd(c,lang,copy){
-  const x=copy?{...c}:{id:c.c.id,lang,image:c.c.image,localId:c.c.localId,nom:c.c.name,sous:[c.setName,c.c.localId+(c.off&&/^\d+$/.test(c.c.localId)?'/'+c.off:''),lang.toUpperCase()].join(', ')};
+  const x=copy?{...c}:{id:c.c.id,lang,image:c.c.image,localId:c.c.localId,nom:c.c.name,sous:[c.setName,label(c.c.localId,c.sid,c.off),lang.toUpperCase()].join(', ')};
   Object.assign(x,{carte:x.nom+', '+x.sous,etat:$('lvetat').value,prix:0,conf:'',base:0,k:1,main:false,nb:1,attente:true});
-  lot.push(x);live.seen.set(key(x.id,lang),x);live.last=x;live.skip=live.sig;live.added++;livePick(null);
+  lot.push(x);live.seen.set(key(x.id,lang),x);live.last=x;live.skip=live.sig;live.typed=live.asking;live.added++;livePick(null);
   keepLot();renderLot();liveLast(false);liveSum();pump();beep();hint('Ajoutée. Carte suivante !');
   $('lvframe').classList.add('ok');setTimeout(()=>$('lvframe').classList.remove('ok'),700);
 }
 // Plusieurs cartes possibles : on demande laquelle
 function livePick(list,lang){
   const b=$('lvpick');$('lvframe').classList.toggle('ask',!!list);b.hidden=!list;live.asking=list?list.map(h=>h.c.id).join():'';b.replaceChildren();
-  for(const h of list||[]){const x=el('button',null,{type:'button'}),im=el('img',null,{alt:''});x.append(im,`${h.c.name}, ${h.setName}, n° ${h.c.localId}`);
-    showImg(im,h.c,false,()=>im.replaceWith(el('div','Sans image',{className:'noimg'})));x.onclick=()=>liveAdd(h,lang);b.append(x)}
+  b.append(...pickButtons(list||[],lang));
+}
+function pickButtons(list,lang){
+  return list.map(h=>{const x=el('button',null,{type:'button'}),im=el('img',null,{alt:''});x.append(im,`${h.c.name}, ${h.setName}, n° ${h.c.localId}`);
+    showImg(im,h.c,false,()=>im.replaceWith(el('div','Sans image',{className:'noimg'})));x.onclick=()=>liveAdd(h,lang);return x});
+}
+// Nom reconnu mais numéro illisible (promos, vieilles cartes) : on le tape, les cartes correspondantes s'affichent
+function liveNumber(list,lang,name){
+  livePick([]);live.asking=name;const b=$('lvpick'),box=el('div',null,{className:'lvnum'}),i=el('input',null,{id:'lvnum',placeholder:'053, SM60…',autocomplete:'off'}),res=el('div',null,{className:'lvres'});
+  const fill=()=>{const v=normNum(i.value.split('/')[0].replace(/^\s*(svp|mep)/i,'').replace(/[^a-z0-9]/gi,'')),l=v?list.filter(h=>h.num===v||h.num.replace(/^[A-Z]+/,'')===v):[];res.replaceChildren(...pickButtons(l.slice(0,12),lang));if(v&&!l.length)res.append(el('span','Aucune carte de ce nom avec ce numéro.'))};
+  i.oninput=fill;box.append(el('label',`Numéro de ${list[0].c.name}, écrit en bas`,{htmlFor:'lvnum'}),i);b.replaceChildren(box,res);
 }
 const lvC=el('canvas'),lvS=el('canvas',null,{width:24,height:33});
 function grab(){ // la partie de l'image visible dans le cadre, avec un peu de marge
@@ -772,10 +796,10 @@ function grab(){ // la partie de l'image visible dans le cadre, avec un peu de m
 }
 const gap=(a,b)=>{if(!a||!b)return 99;let s=0;for(let i=0;i<a.length;i++)s+=Math.abs(a[i]-b[i]);return s/a.length};
 async function liveLoop(run){
-  let prev=null,since=Date.now(),vote='',amb='',nAmb=0,fails=0;
+  let prev=null,since=Date.now(),vote='',amb='',nAmb=0,numb='',nNumb=0,fails=0;
   while(live.on&&run===live.run){
     const sig=grab(),moving=gap(sig,prev)>14;prev=sig;
-    if(!sig||document.hidden){await sleep(250);continue}
+    if(!sig||document.hidden||document.activeElement?.id==='lvnum'){await sleep(250);continue}
     if(gap(sig,live.skip)<9){await sleep(150);since=Date.now();continue} // toujours la carte déjà traitée
     if(moving&&Date.now()-since<1200){await sleep(110);continue}
     since=Date.now();
@@ -790,8 +814,9 @@ async function liveLoop(run){
     if(known&&(r.found.sure||l.length>1)){livePick(null);if(live.last!==known){live.last=known;liveLast(true)}hint(live.again?'Déjà dans le lot. Touche +1 si c\'est un autre exemplaire.':'Ajoutée. Carte suivante !');live.skip=sig;continue}
     if(r.found.sure){if(top.name1>=.88||vote===id)liveAdd(top,r.lang);else vote=id;continue}
     vote='';const k=l.map(h=>h.c.id).join();if(k===amb)nAmb++;else{amb=k;nAmb=1}
+    if(!top.full&&l.length>8){const n='n° '+top.c.name;if(n===live.typed&&gap(sig,live.skip)<25){hint('Ajoutée. Carte suivante !');await sleep(200);continue}if(n===numb)nNumb++;else{numb=n;nNumb=1}if(nNumb>=4){if(live.asking!==n)liveNumber(l,r.lang,n);hint('Je ne lis pas le numéro : tape-le ci-dessous.');await sleep(300);continue}}
     if(l.length<9&&nAmb>=(top.full?2:4)){if(live.asking!==k)livePick(l,r.lang);hint('Plusieurs cartes possibles : touche la bonne.')}
-    else if(!live.asking)hint(top.full?'Presque… ne bouge plus.':`${top.c.name} ? Approche un peu pour que je lise le numéro en bas.`);
+    else if(!live.asking)hint(top.full?'Presque… ne bouge plus.':`${top.c.name} ? Approche un peu pour que je lise le numéro en bas. Pour une promo, montre bien « SVP » et son numéro.`);
   }
 }
 async function liveCam(){

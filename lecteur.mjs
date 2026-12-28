@@ -62,6 +62,12 @@ async function zones(m, src, x, y, l, h, grand) {
   return liste;
 }
 
+// Numéro de promo complet : « SWSH020 », ou bien « SVP FR » et « 053 » lus tous les deux
+function promo(l) {
+  const b = l.filter(x => x.bas).map(x => x.texte);
+  return /^\W*(SWSH|SM|XY|BW|HGSS|DP)\d{2,3}\W*$/.test(b[b.length - 1] || '') || b.some(t => /SVP|MEP/.test(t)) && b.some(t => /(^|\D)\d{3}\W*$/.test(t));
+}
+
 async function mots(m, src, z) {
   const L = Math.min(1600, Math.max(48, Math.round(48 * z.l / z.h)));
   const r = await m.rec.run({ [m.rec.inputNames[0]]: tenseur(m.ort, decouper(src, z.x, z.y, z.l, z.h, L, 48), [.5, .5, .5], [.5, .5, .5]) });
@@ -107,8 +113,8 @@ export async function lire(fichier, vif) {
     if (vif && y !== haut) q.sort((a, b) => Math.abs(a.l / a.h - 5) - Math.abs(b.l / b.h - 5));
     for (const w of q) {
       const t = await mots(m, c, w);
-      if (t) lignes.push({ texte: t });
-      if (vif && y !== haut && /\d{1,3}[a-z]?\s?\/\s?[A-Z]{0,4}\d{2,3}(?!\d)/.test(t)) break;
+      if (t) lignes.push({ texte: t, bas: y !== haut });
+      if (vif && y !== haut && /\d{1,3}[a-z]?\s?\/\s?[A-Z]{0,4}\d{2,3}(?!\d)/.test(t) || vif && promo(lignes)) break;
     }
   }
   return lignes;
