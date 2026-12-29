@@ -3,7 +3,8 @@
   "functions": { "api/cotes.py": { "maxDuration": 60 } },
   "rewrites": [
     { "source": "/cote", "destination": "/api/cotes" },
-    { "source": "/serie", "destination": "/api/cotes" }
+    { "source": "/serie", "destination": "/api/cotes" },
+    { "source": "/ventes", "destination": "/api/cotes" }
   ],
   "headers": [
     { "source": "/(.*)", "headers": [
