@@ -62,7 +62,7 @@ def serie(ids):
 
 # --- Ventes réussies : CollectValue, cartes françaises. La clé reste ici, sur le serveur. ---
 CV = 'https://collectvalue.fr/api/v1/public/'
-BRUT = (os.environ.get('COLLECTVALUE_KEY') or os.environ.get('estimateur') or '').strip()
+BRUT = (os.environ.get('COLLECTVALUE_KEY') or '').strip()
 # La clé peut avoir été collée avec du texte autour : on garde le plus long morceau qui y ressemble
 CLE = max(re.findall(r'[A-Za-z0-9_.~+/=-]{16,}', BRUT), key=len, default='')
 # Forme de ce qui a été collé, jamais son contenu
