@@ -2,7 +2,7 @@
 
 /cote?nom=&numero=  -> cotes TCG Crew
 /serie?ids=1,2      -> fiches et prix Cardmarket de la série de ces cartes
-/ventes?carte=&num=&ext=[&detail=1&version=reverse] -> ventes réussies (CollectValue)
+/ventes?carte=&num=&ext=&sid=[&detail=1&version=reverse] -> ventes réussies (CollectValue)
 """
 import gzip, json, os, re, tempfile, threading, time, unicodedata, urllib.error, urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -93,20 +93,22 @@ def numero(n):
     f = lambda x: re.sub(r'(?<![0-9])0+(?=[0-9])', '', x)
     return f(re.sub(r'^(SVP|MEP)', '', a)), f(b)
 
-def ventes(nom, num, ext, detail, version):
+def ventes(nom, num, ext, sid, detail, version):
     d = cv('search', q=(nom + ' ' + num.split('/')[0]).strip(), game='pokemon', item_type='card')
     L = (d or {}).get('results') or []
     a, b = numero(num); n, e = plat(nom), plat(ext)
     def bon(x):
         c, t = numero(x.get('number_display') or x.get('number')); m = plat(x.get('name'))
         return c == a and (not b or not t or b == t) and bool(m) and (n in m or m in n)
-    T = [x for x in L if bon(x)]
-    if len(T) > 1: T = [x for x in T if plat(x.get('set_name')) == e] or T
-    vus = [[x.get(k) for k in ('item_id', 'name', 'number_display', 'set_name', 'variant_label')] for x in L[:8]]
+    # La série doit être la bonne : l'adresse CollectValue d'une série finit par son identifiant TCGdex
+    def meme(x): return bool(sid) and plat(x.get('set')).endswith(plat(sid)) or bool(e) and plat(x.get('set_name')) == e
+    T = [x for x in L if bon(x) and meme(x)]
+    if len(T) > 1: T = [x for x in T if plat(x['name']) == n] or T
+    vus = [[x.get(k) for k in ('item_id', 'name', 'number_display', 'set_name', 'set')] for x in L[:8]]
     if len({x['item_id'] for x in T}) != 1: return {'trouve': False, 'proches': vus}
     x = T[0]
     r = {'trouve': True, 'id': x['item_id'], 'nom': x['name'], 'serie': x.get('set_name'), 'page': x.get('url'), 'version': x.get('variant'), 'prix': x.get('raw_price'), 'nb': x.get('nb_sales') or 0}
-    if not detail: return r
+    if not detail and not version: return r
     q = {}
     f = cv(f"cards/{x['item_id']}") or {}
     r['versions'] = [[v['value'], v['label'], v['price']] for v in f.get('variant_list') or []]
@@ -118,9 +120,9 @@ def ventes(nom, num, ext, detail, version):
     r['version'] = f.get('variant')
     G = f.get('grades') or []; g = next((g for g in G if g.get('grade') == 'raw'), {})
     r.update(prix=g.get('price'), bas=g.get('price_min'), haut=g.get('price_max'), nb=g.get('nb_sales') or 0, jours=g.get('window_days'), base=g.get('sample_size'), vieux=bool(g.get('is_stale')), dernier=g.get('last_sale_date'),
-             gradees=[[y.get('grade_label'), y['price'], y.get('nb_sales')] for y in G if y.get('grade') != 'raw' and y.get('price')][:6])
-    s = cv(f"cards/{x['item_id']}/sales", grade='raw', limit=6, **q) if r['nb'] else None
-    r['dernieres'] = [[y['price'], y['sale_date'], y.get('listing_title'), y.get('listing_url'), y.get('source')] for y in (s or {}).get('data') or []]
+             gradees=[[y.get('grade_label'), y['price'], y.get('nb_sales')] for y in G if y.get('grade') != 'raw' and y.get('price') and (y.get('nb_sales') or 0) > 2][:6])
+    s = cv(f"cards/{x['item_id']}/sales", grade='raw', limit=6, **q) if r['nb'] and detail else None
+    r['dernieres'] = [[y['price'], y['sale_date'], y.get('listing_title'), y.get('listing_url'), y.get('source')] for y in (s or {}).get('sales') or []]
     return r
 
 class handler(BaseHTTPRequestHandler):
@@ -132,9 +134,9 @@ class handler(BaseHTTPRequestHandler):
             elif 'nom' in q and 'numero' in q:
                 r, garde = cote(q['nom'][0], q['numero'][0]), 3600
             elif 'carte' in q and 'num' in q:
-                v = {k: q.get(k, [''])[0][:80] for k in ('carte', 'num', 'ext', 'detail', 'version')}
-                r, garde = ventes(v['carte'], v['num'], v['ext'], bool(v['detail']), v['version']), 82800
-                print('quota', json.dumps(quota))
+                v = {k: q.get(k, [''])[0][:80] for k in ('carte', 'num', 'ext', 'sid', 'detail', 'version')}
+                r, garde = ventes(v['carte'], v['num'], v['ext'], v['sid'], bool(v['detail']), v['version']), 82800
+                r['reste'] = quota.get('Quota-Remaining'); r['plafond'] = [quota.get('Quota-Limit'), quota.get('RateLimit-Limit')]
             else:
                 return self.repondre(400, {'erreur': 'demande incomplète'}, 0)
         except Pause as e:
