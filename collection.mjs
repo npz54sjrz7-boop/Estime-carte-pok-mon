@@ -53,7 +53,13 @@ function vente(c) {
   if (!versionV(c) && !c.mo) { const x = ligneV(c); if (x) return { i: x[0], p: x[4], n: x[5], u: x[6] }; } return null;
 }
 // Le détail par état ne se demande que s'il change vraiment le prix : tes cartes et celles qui valent plus de 15 €
-const aLire = c => { if (!frV(c)) return 0; const y = ven.c[cleV(c)], g = etat(c), l = ligneV(c), v = versionV(c) || c.mo; if (y && Date.now() - y.d < (g ? JOUR : 7 * JOUR)) return 0; const base = l ? l[4] : 0; if (v) return l && (g || base >= 15 || !y) ? g ? 2 : 1 : c.perso && !l ? 2 : 0; return l ? base >= 15 || g && base >= 5 ? g ? 3 : 1 : 0 : c.perso ? 2 : 0; };
+const aLire = c => { if (!frV(c)) return 0; const y = ven.c[cleV(c)], g = etat(c), l = ligneV(c), v = versionV(c) || c.mo; if (y && Date.now() - y.d < (g ? JOUR : 7 * JOUR)) return 0; const base = l ? l[4] : 0; if (v) return l && (g || base >= 15 || !y) ? g ? 2 : 1.5 : c.perso && !l ? 2 : 0; return l ? base >= 15 || g && base >= 5 ? g ? 3 : 1 : 0 : c.perso ? 2 : 0; };
+async function lireVente(c) {
+  const l = ligneV(c), r = await U.ventes(l ? { id: l[0], detail: 1, ...specV(c) } : { carte: c.n, num: c.q || c.num || '', ext: c.s || '', sid: c.id.slice(0, c.id.lastIndexOf('-')), detail: 1, ...specV(c) });
+  ven.c[cleV(c)] = r.trouve ? { i: r.id, p: r.prix || 0, n: r.nb || 0, u: r.page || '', x: r.vieux ? 1 : 0, l: (r.dernieres || []).map(y => [y[0], y[1], '', '', '', y[5]]), g: r.gradees || [], d: Date.now() } : { p: 0, n: 0, d: Date.now() }; garderVen(); chiffrer();
+}
+// La carte que tu regardes passe devant toutes les autres
+const lireTout = c => { if (ven?.t && !venStop && frV(c) && !(ven.c[cleV(c)]?.d > Date.now() - JOUR)) return lireVente(c).catch(() => {}); };
 async function pomperVentes() {
   if (venFile || venStop) return; venFile = true;
   try {
@@ -62,8 +68,7 @@ async function pomperVentes() {
     for (;;) {
       if (!visible()) break;
       const c = cartes().map(c => [aLire(c), c]).filter(x => x[0]).sort((a, b) => b[0] - a[0])[0]?.[1]; if (!c) break;
-      const l = ligneV(c), r = await U.ventes(l ? { id: l[0], detail: 1, ...specV(c) } : { carte: c.n, num: c.q || c.num || '', ext: c.s || '', sid: c.id.slice(0, c.id.lastIndexOf('-')), detail: 1, ...specV(c) });
-      ven.c[cleV(c)] = r.trouve ? { i: r.id, p: r.prix || 0, n: r.nb || 0, u: r.page || '', x: r.vieux ? 1 : 0, l: (r.dernieres || []).map(y => [y[0], y[1], '', '', '', y[5]]), g: r.gradees || [], d: Date.now() } : { p: 0, n: 0, d: Date.now() }; garderVen(); chiffrer();
+      await lireVente(c);
       await new Promise(f => setTimeout(f, 3500));
     }
   } catch { venStop = true; setTimeout(() => { venStop = false; if (visible()) pomperVentes(); }, 90000); }
@@ -160,21 +165,21 @@ function fiche(c) {
   for (const [k, nom] of Object.entries(U.CONDS)) { const b = bt(nom, '', () => { choix = k; marquer(); voir(); }); b.dataset.e = k; g.append(b); } marquer();
   const v = visuel(c, true); v.classList.add('grand');
   const pv = el('strong', '', { className: 'clpv' }), note = el('p', '', { className: 'mut' }), L = el('div', null, { className: 'clliens' }), cm = el('a', 'Cardmarket', { target: '_blank', rel: 'noopener' }), eb = el('a', 'eBay : ventes réussies', { target: '_blank', rel: 'noopener' }); L.append(cm, eb);
-  const voir = () => { const x = prix(c, choix), m = col.m[c.k], q = cote(c), r = q && (c.pv === 2 ? q.rr : q.r), l = liens(c, choix); cm.href = l.cm; eb.href = l.sold; pv.textContent = x ? U.eur(x.p) : attend(c) && !panne ? 'Recherche de la cote…' : 'Sans prix';
+  const voir = () => { V.hidden = !(vente(c)?.i && vente(c).n > 0); const x = prix(c, choix), m = col.m[c.k], q = cote(c), r = q && (c.pv === 2 ? q.rr : q.r), l = liens(c, choix); cm.href = l.cm; eb.href = l.sold; pv.textContent = x ? U.eur(x.p) : attend(c) && !panne ? 'Recherche de la cote…' : 'Sans prix';
     note.textContent = [x?.t === 'ton prix' ? 'Prix que tu as noté. Il sera remplacé dès qu\'il y aura assez de ventes réussies.' : x?.ven ? `${x.ven.reel ? 'Prix constaté : ' : 'Prix calculé : '}${x.ven.why}.${x.k < 1 ? ` Ici, ${U.pct(x.k)} de ${U.eur(U.cents(x.b))}, le prix Near Mint.` : ''}${x.ven.sur ? '' : ' À prendre avec prudence.'}` : x?.bou ? `${c.pc.n > 1 ? `Prix du milieu de ${c.pc.n} boutiques` : 'Prix demandé par une seule boutique'}, en ${U.CONDS[c.pc.e]}. Ce n'est pas un prix de vente constaté.${x.k < 1 ? ` Ici, ${U.pct(x.k)} de ${U.eur(x.b)} pour ton état.` : ''}${x.h ? ' Les boutiques ne sont pas d\'accord : il ne compte pas dans le total.' : ''}` : x?.k < 1 ? `Prix calculé : ${U.pct(x.k)} de ${U.eur(x.b)}, la cote Near Mint.` : x?.rep ? '' : x ? 'Cote Near Mint.' : attend(c) && !panne ? '' : 'Pas de cote française fiable pour cette version.', !x?.bou && !x?.ven && x?.b && q?.h ? 'Elle vient d\'une annonce isolée, bien au-dessus du marché : elle ne compte pas dans le total. Vérifie les ventes réussies, puis saisis ton prix.' : '', m > 0 && x && x.t !== 'ton prix' ? `Tu avais noté ${U.eur(m)} : ${x.p === m ? 'pareil' : U.eur(U.cents(Math.abs(x.p - m))) + (x.p > m ? ' de plus' : ' de moins')} aujourd'hui.` : '', r > 0 ? `Repère Cardmarket, ${c.pv ? 'toutes langues' : 'toutes langues et sans distinguer cette version'} : ${U.eur(r)}.` : ''].filter(Boolean).join(' '); };
   const id = 'clp' + Math.random().toString(36).slice(2, 7), pi = el('input', null, { id, inputMode: 'decimal', placeholder: 'Facultatif', autocomplete: 'off', value: col.m[c.k] > 0 ? String(col.m[c.k]).replace('.', ',') : '' }); pi.onchange = () => { const n = parseFloat(pi.value.replace(/[\s€]/g, '').replace(',', '.')); if (n > 0) col.m[c.k] = U.cents(n); else delete col.m[c.k]; garder(); voir(); chiffrer(); };
   const B = el('details', null, { className: 'clbou' }), BL = c.pc?.l || [], lien = u => /^https:\/\//.test(u) ? u : '#';
   if (BL.length) { const u = el('ul'); for (const [n, p, s, j, a, st] of BL) { const li = el('li'); li.append(el('a', n, { href: lien(a), target: '_blank', rel: 'noopener noreferrer' }), ` : ${U.eur(p)}, ${U.CONDS[s] || 'état non précisé'}, ${st ? 'en stock' : 'épuisée'}`); u.append(li); }
     B.append(el('summary', `${pl(BL.length, 'annonce')} en boutique, dès ${U.eur(Math.min(...BL.map(o => o[1])))}`), u, el('p', `Prix demandés, relevés le ${BL.map(o => o[3]).sort().at(-1).split('-').reverse().join('/')}.`, { className: 'mut' })); }
   // Les dernières ventes ne se chargent que si tu les ouvres
-  const w = vente(c), V = el('details', null, { className: 'clbou' }); if (w?.i) { const z = el('div'); V.append(el('summary', 'Dernières ventes réussies'), z); V.ontoggle = () => { if (!V.open || z.childElementCount) return; z.append(el('p', 'Chargement…', { className: 'mut' }));
-    U.ventes({ id: w.i, detail: 1, ...specV(c) }).then(r => z.replaceChildren(...U.venVue(r)), () => { z.replaceChildren(); V.open = false; V.firstChild.textContent = 'Dernières ventes : réessaie dans un moment'; }); }; }
-  const X = [v, el('p', [c.s, detail(c)].filter(Boolean).join(', '), { className: 'mut' }), ...(c.o ? [el('p', c.o, { className: 'mut' })] : []), el('p', avant ? 'État de ta carte' : 'Tu l\'as ? Choisis son état', { className: 'clq' }), g, ok, ...(avant ? [bt('Je ne l\'ai plus', 'clbas', () => { delete col.e[c.k]; garder(); d.close(); maj(c); })] : []), pv, note, ...(w?.i ? [V] : []), ...(c.pc ? [B] : []), L];
+  const V = el('details', null, { className: 'clbou' }), z = el('div'); V.append(el('summary', 'Dernières ventes réussies'), z); V.ontoggle = () => { if (!V.open || z.childElementCount) return; z.append(el('p', 'Chargement…', { className: 'mut' }));
+    U.ventes({ id: vente(c).i, detail: 1, ...specV(c) }).then(r => z.replaceChildren(...U.venVue(r)), () => { z.replaceChildren(); V.open = false; V.firstChild.textContent = 'Dernières ventes : réessaie dans un moment'; }); };
+  const X = [v, el('p', [c.s, detail(c)].filter(Boolean).join(', '), { className: 'mut' }), ...(c.o ? [el('p', c.o, { className: 'mut' })] : []), el('p', avant ? 'État de ta carte' : 'Tu l\'as ? Choisis son état', { className: 'clq' }), g, ok, ...(avant ? [bt('Je ne l\'ai plus', 'clbas', () => { delete col.e[c.k]; garder(); d.close(); maj(c); })] : []), pv, note, V, ...(c.pc ? [B] : []), L];
   const F = c.id && !c.perso && cl === PIKA ? cartes().filter(x => x.id === c.id && !x.perso) : [];
-  if (F.length > 1) { const s = el('select', null, { id: id + 'v' }); F.forEach(x => s.append(el('option', [x.v || 'Normale', x.bloc].join(', '), { value: x.k }))); s.value = c.k; s.onchange = () => { const x = F.find(x => x.k === s.value), e = etat(c); if (e) { if (!etat(x)) col.e[x.k] = e; delete col.e[c.k]; garder(); } d.close(); maj(x); fiche(x); }; X.push(el('label', 'Version de la carte', { htmlFor: id + 'v' }), s); }
+  if (F.length > 1) { const s = el('select', null, { id: id + 'v' }); F.forEach(x => s.append(el('option', [x.v || 'Normale', x.bloc].join(', '), { value: x.k }))); s.value = c.k; s.onchange = () => { const x = F.find(x => x.k === s.value); d.close(); fiche(x); }; X.push(el('label', 'Voir une autre version', { htmlFor: id + 'v' }), s); }
   X.push(el('label', 'Prix payé ou vu, en euros', { htmlFor: id }), pi);
   if (c.perso) X.push(deuxFois('Retirer du classeur', 'Confirmer : retirer cette carte', () => { col.p = col.p.filter(p => p.k !== c.k); delete col.e[c.k]; delete col.m[c.k]; garder(); d.close(); dessiner(); }));
-  voir(); d = fenetre(c.n, ...X);
+  voir(); d = fenetre(c.n, ...X); const lu = lireTout(c); if (lu) { if (pv.textContent === 'Sans prix') { pv.textContent = 'Recherche des ventes…'; note.textContent = ''; } lu.then(() => { if (d.isConnected) voir(); }); }
   // La bonne fiche Cardmarket se cherche une seule fois, à la première ouverture de la carte
   if (c.id && !(cote(c)?.f && fraiche(c))) U.coter(c.id, c.lang || 'fr', true).then(q => { cotes[cle(c)] = q; garderCotes(); chiffrer(); if (d.isConnected) voir(); }).catch(() => {});
 }
