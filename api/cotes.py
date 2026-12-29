@@ -69,7 +69,7 @@ BRUT = (os.environ.get('COLLECTVALUE_KEY') or '').strip()
 CLE = max(re.findall(r'[A-Za-z0-9_.~+/=-]{16,}', BRUT), key=len, default='')
 # Forme de ce qui a été collé, jamais son contenu
 FORME = {'longueur': len(BRUT), 'lignes': BRUT.count('\n') + 1 if BRUT else 0, 'espaces': BRUT.count(' '), 'inhabituels': sum(not c.isascii() for c in BRUT), 'retenu': len(CLE)}
-quota = {}
+quota, motif = {}, {}
 
 class Pause(Exception):
     """Clé absente, limite atteinte ou service indisponible : à ne pas garder en mémoire."""
@@ -82,7 +82,11 @@ def cv(chemin, **q):
             quota.update({k: r.headers.get('X-' + k) for k in ('RateLimit-Limit', 'RateLimit-Remaining', 'Quota-Limit', 'Quota-Remaining')})
             return json.load(r)
     except urllib.error.HTTPError as e:
-        if e.code in (404, 422): return None
+        if e.code in (404, 422):
+            # Le motif donné par le service, sans rien de la demande : il dit quel réglage n'est plus accepté
+            try: x = json.loads(e.read(4000)); x = x.get('error') or x; motif['r'] = f"{e.code} {json.dumps(x, ensure_ascii=False)[:300]}"
+            except Exception: motif['r'] = str(e.code)
+            return None
         raise Pause({401: 'cle', 403: 'cle', 402: 'mois', 429: 'minute'}.get(e.code, 'service'))
 
 def plat(t):
@@ -148,14 +152,20 @@ def fiche(i, version, detail, mot=''):
     G = f.get('grades') or []; g = next((g for g in G if g.get('grade') == 'raw'), {})
     r.update(prix=g.get('price'), bas=g.get('price_min'), haut=g.get('price_max'), nb=g.get('nb_sales') or 0, jours=g.get('window_days'), base=g.get('sample_size'), vieux=bool(g.get('is_stale')), dernier=g.get('last_sale_date'),
              gradees=[[y.get('grade_label'), y['price'], y.get('nb_sales')] for y in G if y.get('grade') != 'raw' and y.get('price') and (y.get('nb_sales') or 0) > 2][:6])
-    try: s = cv(f'cards/{i}/sales', grade='raw', limit=50, **q) if r['nb'] and detail else None
+    try:
+        s = None
+        # Demande complète d'abord, puis plus simple si le service la refuse
+        for p in ({'grade': 'raw', 'limit': 50}, {'grade': 'raw', 'limit': 20}, {'grade': 'raw'}, {}) if r['nb'] and detail else ():
+            s = cv(f'cards/{i}/sales', **p, **q)
+            if s is not None: break
     except Pause: s, r['partiel'] = None, True  # quota des ventes détaillées atteint : le prix, lui, reste valable
     else:
         # Des ventes annoncées mais aucun détail reçu : on le dit, et on redemande plus tôt
-        if r['nb'] and detail and not (s or {}).get('sales'): r['partiel'] = True; r['vide'] = 'refus' if s is None else sorted(s)[:12]
+        if r['nb'] and detail and not (s or {}).get('sales'): r['partiel'] = True; r['vide'] = motif.get('r', 'refus') if s is None else sorted(s)[:12]
     vues = set()
     for y in (s or {}).get('sales') or []:
         t = y.get('listing_title') or ''; c = (plat(t), y['price'])
+        if y.get('grade') not in (None, '', 'raw'): continue  # une carte gradée ne compte pas ici
         if c in vues: continue  # même annonce remise en vente : une seule fois
         vues.add(c)
         # Une version à part ne se mélange pas à la carte normale, et l'inverse non plus
