@@ -166,7 +166,7 @@ def fiche(i, version, detail, mot=''):
 def tout(nom):
     """Une ligne par carte : [identifiant, nom, numéro, série, prix, nombre de ventes, page]."""
     lire = lambda p: cv('search', q=nom, game='pokemon', item_type='card', priced='true', sort='number', page=p) or {}
-    d = lire(1); n = min(d.get('pagination', {}).get('total_pages', 1), 20)
+    d = lire(1); n = min(d.get('pagination', {}).get('total_pages', 1), 12)
     with ThreadPoolExecutor(2) as x: P = [d, *x.map(lire, range(2, n + 1))]
     return {'cartes': [[c['item_id'], c['name'], c.get('number_display') or c.get('number'), c.get('set'), c.get('raw_price'), c.get('nb_sales') or 0, c.get('url')] for p in P for c in p.get('results', []) if c.get('raw_price')], 'pages': n}
 
@@ -179,8 +179,10 @@ class handler(BaseHTTPRequestHandler):
                 r, garde = serie([int(x) for x in q['ids'][0].split(',')[:400]]), 21600
             elif 'nom' in q and 'numero' in q:
                 r, garde = cote(q['nom'][0], q['numero'][0]), 3600
-            elif q.get('tout') == ['Pikachu']:
-                r, garde = tout('Pikachu'), 82800
+            elif 'tout' in q:
+                nom = q['tout'][0][:30].strip()
+                if not re.fullmatch(r"[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ' .-]{2,}", nom): raise ValueError
+                r, garde = tout(nom), 82800
             elif 'id' in q:
                 r, garde = fiche(int(q['id'][0][:9]), q.get('version', [''])[0][:40], 'detail' in q, m), 82800
             elif 'carte' in q and 'num' in q:
