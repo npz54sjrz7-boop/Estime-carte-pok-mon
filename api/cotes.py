@@ -69,7 +69,7 @@ BRUT = (os.environ.get('COLLECTVALUE_KEY') or '').strip()
 CLE = max(re.findall(r'[A-Za-z0-9_.~+/=-]{16,}', BRUT), key=len, default='')
 # Forme de ce qui a été collé, jamais son contenu
 FORME = {'longueur': len(BRUT), 'lignes': BRUT.count('\n') + 1 if BRUT else 0, 'espaces': BRUT.count(' '), 'inhabituels': sum(not c.isascii() for c in BRUT), 'retenu': len(CLE)}
-quota, motif = {}, {}
+quota, motif, forme = {}, {}, [0]  # forme : première demande de ventes acceptée par le service
 
 class Pause(Exception):
     """Clé absente, limite atteinte ou service indisponible : à ne pas garder en mémoire."""
@@ -155,9 +155,10 @@ def fiche(i, version, detail, mot=''):
     try:
         s = None
         # Demande complète d'abord, puis plus simple si le service la refuse
-        for p in ({'grade': 'raw', 'limit': 50}, {'grade': 'raw', 'limit': 20}, {'grade': 'raw'}, {}) if r['nb'] and detail else ():
-            s = cv(f'cards/{i}/sales', **p, **q)
-            if s is not None: break
+        F = ({'grade': 'raw', 'limit': 50}, {'grade': 'raw', 'limit': 20}, {'grade': 'raw'}, {})
+        for n in range(forme[0], len(F)) if r['nb'] and detail else ():
+            s = cv(f'cards/{i}/sales', **F[n], **q)
+            if s is not None: forme[0] = n; r['forme'] = n; break
     except Pause: s, r['partiel'] = None, True  # quota des ventes détaillées atteint : le prix, lui, reste valable
     else:
         # Des ventes annoncées mais aucun détail reçu : on le dit, et on redemande plus tôt
