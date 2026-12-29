@@ -2,6 +2,21 @@
  "maj": "2026-12-29",
  "alertes": [
   {
+   "t": "Copies du Dracaufeu 4/102 Édition 1, dont une en français vendue 6 $",
+   "ids": [
+    "base1-4"
+   ],
+   "l": [
+    "copie française : 2 énergies en coût de retraite, la vraie en a 3",
+    "flammes des attaques ternes et foncées au lieu de rouge vif",
+    "petits textes plus épais et irréguliers",
+    "carte trop épaisse : faux recto collé sur une vraie carte holo",
+    "Dracaufeu qui semble posé sur le fond"
+   ],
+   "source": "https://nerdventure.com/product/french-charizard-pokemon-proxy-card/",
+   "date": "2026-12-29"
+  },
+  {
    "t": "Copie d'Alakazam ☆ repérée en vente : le texte la trahit",
    "ids": [
     "ex14-99"
@@ -135,21 +150,6 @@
    ],
    "source": "https://opproxiestcg.com/products/gold-star-pokemon-tcg-premium-quality-proxy-cards-clean-holo",
    "date": "2026-12-29"
-  },
-  {
-   "t": "Faux Dracaufeu Édition 1 collé sur une vraie carte holo",
-   "ids": [
-    "base1-4"
-   ],
-   "l": [
-    "Dracaufeu qui semble posé sur le fond holo",
-    "carte 2 à 3 fois trop épaisse",
-    "surface très brillante hors pochette",
-    "impression de mauvaise qualité",
-    "dos mal imité"
-   ],
-   "source": "https://www.cgcgrading.com/news/articles/fake-pokemon-charizard-2Fm6gM1vmujW04XDRidcs0/",
-   "date": "2021-02-12"
   }
  ]
 }

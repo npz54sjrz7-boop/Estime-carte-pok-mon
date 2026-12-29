@@ -310,6 +310,7 @@
 {"id":"pop","t":"POP","c":[
 {"k":"pop9-15","n":"Pikachu","s":"POP Série 9","num":"15","img":"https://assets.tcgdex.net/fr/pop/pop9/15/low.webp","id":"pop9-15","q":"15/17","pv":1},
 {"k":"pop4-13~n","n":"Pikachu","s":"POP Série 4","num":"13","v":"Normale","img":"https://assets.tcgdex.net/fr/pop/pop4/13/low.webp","id":"pop4-13","q":"13/17","pv":1},
+{"k":"pop4-13~h","n":"Pikachu","s":"POP Série 4","num":"13","v":"Holo","img":"https://estime-carte-pok-mon.vercel.app/photos/pika-pop4-13-holo.jpg","id":"pop4-13","q":"13/17","o":"Photo d'un vrai exemplaire français."},
 {"k":"pop2-16","n":"Pikachu","s":"POP Série 2","num":"16","img":"https://assets.tcgdex.net/fr/pop/pop2/16/low.webp","id":"pop2-16","q":"16/17","pv":1}
 ]},
 {"id":"excl","t":"Cartes exclusives","c":[
@@ -364,7 +365,6 @@
 {"k":"xyp-XY89","n":"Pikachu","s":"Promo XY","num":"XY89","img":"https://assets.tcgdex.net/fr/xy/xyp/XY89/low.webp","id":"xyp-XY89","q":"XY89","pv":1,"o":"Jeu en ligne seulement, jamais imprimée en français."},
 {"k":"bwp-BW77","n":"Pikachu","s":"Promo BW","num":"BW77","img":"https://assets.tcgdex.net/fr/bw/bwp/BW77/low.webp","id":"bwp-BW77","q":"BW77","pv":1,"o":"Jamais sortie en carte, dans aucune langue."},
 {"k":"bwp-BW54","n":"Pikachu","s":"Promo BW","num":"BW54","img":"https://assets.tcgdex.net/fr/bw/bwp/BW54/low.webp","id":"bwp-BW54","q":"BW54","pv":1,"o":"Jeu en ligne seulement, jamais imprimée en français."},
-{"k":"pop4-13~h","n":"Pikachu","s":"POP Série 4","num":"13","v":"Holo","img":"https://assets.tcgdex.net/fr/pop/pop4/13/low.webp","id":"pop4-13","q":"13/17","o":"Version holo connue en anglais seulement."},
 {"k":"mep-093~gagnant","n":"Pikachu","s":"Promo ME","num":"093","v":"Gagnant","o":"Version « Winner » connue en anglais seulement."},
 {"k":"svp-225~gagnant","n":"Pikachu","s":"Promo SV","num":"225","v":"Gagnant","img":"https://www.pokepedia.fr/images/thumb/e/ee/Carte_Promo_SV_225.png/330px-Carte_Promo_SV_225.png","id":"svp-225","q":"SVP 225","o":"Version « Winner » connue en anglais seulement."},
 {"k":"xyp-XY202~ligue","n":"Pikachu","s":"Promo XY","num":"XY202","v":"Ligue","img":"https://assets.tcgdex.net/fr/xy/xyp/XY202/low.webp","id":"xyp-XY202","q":"XY202","pv":1,"o":"Jeu en ligne seulement, jamais imprimée en français."},
