@@ -592,7 +592,7 @@ async function openVer(x){
   catch{$('v-ver').replaceChildren(el('p','Cet onglet n\'a pas pu se charger. Vérifie ta connexion, puis réessaie.',{className:'mut'}))}
 }
 const VER={el,web:!!document.documentElement.dataset.web,look:(...a)=>look(...a),ocr:(...a)=>ocr(...a),identifier,imgUrls,showImg,loadCard:(...a)=>loadCard(...a),dist};
-const COL={el,CONDS,eur,pct,cents,showImg,garde:null,coef:k=>cfg.c[k],liens:x=>lotLinks(x),
+const COL={el,CONDS,eur,pct,cents,showImg,garde:null,coef:k=>k==='NM'?1:cfg.c[k],liens:x=>lotLinks(x),
   lire(){return this.garde??load('pk-col',null)},poser(c){this.garde=c;try{localStorage.setItem('pk-col',JSON.stringify(c))}catch{}},garder(c){this.garde=c;return store('pk-col',c)},
   // Cote d'une carte, avec les mêmes règles que l'écran « Estimer ». b : cote Near Mint, r et rr : repères Cardmarket (carte, reverse), cm : fiche Cardmarket
   async coter(id,lang,plein){const c=await loadCard(id,lang,!plein);if(c.crew?.panne)throw Error('cote');const s=autoSnap(c,'NM'),v=cmPrices(c,'rev');if(!plein&&lang==='fr'&&s.base>0&&!s.sur)return this.coter(id,lang,true);return {b:s.base,r:s.rep||0,rr:lang==='fr'&&s.rep&&v.length?cents(quantile(v,.5)):0,h:lang==='fr'&&s.base>0&&!s.sur?1:0,cm:plein?s.cm:0,f:plein?1:0,d:Date.now()}}};
