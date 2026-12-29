@@ -1,5 +1,6 @@
-"""Produits scellés : catalogue public et prix du jour de Cardmarket, noms traduits en français quand la série existe en France."""
-import gzip, json, re, unicodedata, urllib.request
+"""Produits scellés : prix des ventes françaises de CollectValue, complétés par le catalogue public et les prix du jour de Cardmarket."""
+import gzip, json, os, re, unicodedata, urllib.error, urllib.request
+from urllib.parse import urlencode
 from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler
 
@@ -8,6 +9,8 @@ CM = 'https://downloads.s3.cardmarket.com/productCatalog/'
 DEX = 'https://api.tcgdex.net/v2/'
 # Catégories Cardmarket gardées, avec notre type
 TYPES = {52: 'booster', 53: 'display', 54: 'deck', 1013: 'deck', 1014: 'pokebox', 1015: 'coffret', 1016: 'etb', 1083: 'blister'}
+GENRES = {*TYPES.values(), 'bundle'}
+TYPES_CV = {'tin': 'pokebox', 'elite_trainer_box': 'etb', 'box': 'display', 'theme_deck': 'deck', 'tripack': 'blister', 'duopack': 'blister'}
 # Sans série française reconnue, ces catégories sont surtout japonaises ou chinoises
 SERIE_EXIGEE = {52, 53, 1016}
 EXCLU = re.compile(r'\b(Case|Costco|Sam.s Club|Walmart|Target|Empty|Sheet|File Set|Sleeves|S-Ch|T-Ch|JP|US Version|Korean|Set [AB])\b|^C[SBS]|^S\d|^SV\d')
@@ -23,6 +26,32 @@ def lire(u):
     with urllib.request.urlopen(urllib.request.Request(u, headers={'User-Agent': AGENT, 'Accept-Encoding': 'gzip'}), timeout=45) as r: d = r.read()
     return json.loads(gzip.decompress(d) if d[:2] == b'\x1f\x8b' else d)
 
+# --- CollectValue : objets scellés vendus en France. La clé reste ici, sur le serveur. ---
+CLE = max(re.findall(r'[A-Za-z0-9_.~+/=-]{16,}', (os.environ.get('COLLECTVALUE_KEY') or '').strip()), key=len, default='')
+dit = {}
+def cv(**q):
+    if not CLE: return None
+    try:
+        with urllib.request.urlopen(urllib.request.Request('https://collectvalue.fr/api/v1/public/search?' + urlencode({'game': 'pokemon', 'item_type': 'sealed', **q}), headers={'X-API-Key': CLE, 'User-Agent': AGENT, 'Accept': 'application/json'}), timeout=15) as r: return json.load(r)
+    except urllib.error.HTTPError as e:
+        dit['cv'] = f'{e.code} {e.read(300).decode(errors="replace")}'; return None
+    except Exception as e: dit['cv'] = type(e).__name__; return None
+def francais():
+    """identifiant Cardmarket → [nom, série, type, prix, ventes, adresse]. Vide si le service ne répond pas : Cardmarket suffit alors."""
+    F, vus = {}, [0]
+    def pages(q):
+        base = {**q, 'priced': 'true', 'limit': 50}; d = cv(**base, page=1)
+        if d is None: base.pop('limit'); d = cv(**base, page=1)
+        if d is None: return None
+        n = min((d.get('pagination') or {}).get('total_pages') or 1, 30); vus[0] += n
+        with ThreadPoolExecutor(2) as p: return [x for y in [d, *p.map(lambda i: cv(**base, page=i) or {}, range(2, n + 1))] for x in y.get('results') or []]
+    L = pages({})
+    if L is None: L = [x for m in ('display', 'coffret', 'booster', 'bundle', 'pokebox', 'tripack', 'deck') for x in pages({'q': m}) or []]
+    for x in L:
+        m = re.search(r'-(\d{5,})$', x.get('slug') or '')
+        if x.get('is_sealed') and x.get('raw_price'): F[int(m[1]) if m else -x['item_id']] = [x['name'], x.get('set_name') or '', x.get('sealed_type') or '', x['raw_price'], x.get('nb_sales') or 0, x.get('url') or '']
+    dit['pages'] = vus[0]; return F
+
 def net(t):
     t = unicodedata.normalize('NFD', t.replace('’', "'").lower())
     return re.sub(r'\s+', ' ', ''.join(c for c in t if not unicodedata.combining(c))).strip()
@@ -35,7 +64,7 @@ def milieu(g):
 def fabriquer():
     with ThreadPoolExecutor(6) as p:
         ns, pg, sf, se, cf, ce = p.map(lire, [CM + 'productList/products_nonsingles_6.json', CM + 'priceGuide/price_guide_6.json', DEX + 'fr/sets', DEX + 'en/sets', DEX + 'fr/cards', DEX + 'en/cards'])
-    prix = {x['idProduct']: x for x in pg['priceGuides']}
+    F = francais(); prix = {x['idProduct']: x for x in pg['priceGuides']}
     en = {x['id']: x['name'] for x in se}
     # Séries de cartes françaises : le jeu mobile (A1, B2…) n'a pas de produits
     S = sorted({(tronc(en[x['id']]), x['name']) for x in sf if x['id'] in en and not re.match(r'^([A-Z]\d|P-)', x['id'])}, key=lambda x: -len(x[0]))
@@ -63,9 +92,12 @@ def fabriquer():
         if m: z = f'{m[2]} {m[1]}'
         g = prix.get(x['idProduct']) or {}
         type_ = 'bundle' if 'Bundle' in brut else 'blister' if 'Blister' in brut else TYPES[cat]
-        R.append([x['idProduct'], re.sub(r'\s+', ' ', z).strip(' :') or 'Produit', serie, type_, milieu(g), n])
+        v = F.pop(x['idProduct'], None); nom = re.sub(r'\s+', ' ', z).strip(' :') or 'Produit'
+        # Identifiant, nom, série, type, repère Cardmarket, nom Cardmarket, puis prix et nombre de ventes en France, page
+        R.append([x['idProduct'], v[0] if v else nom, (v[1] if v else '') or serie, type_, milieu(g), n] + (v[3:] if v else []))
     if len(R) < 500: raise ValueError('catalogue incomplet')
-    return {'date': pg.get('createdAt', '')[:10], 'p': R}
+    for i, v in F.items(): R.append([i, v[0], v[1], TYPES_CV.get(v[2], v[2] if v[2] in GENRES else 'coffret'), milieu(prix.get(i) or {}), ''] + v[3:])
+    return {'cv': [sum(len(x) > 6 for x in R), len(F), dit.get('pages'), dit.get('cv')], 'types': sorted({v[2] for v in F.values()}), 'date': pg.get('createdAt', '')[:10], 'p': R}
 
 class handler(BaseHTTPRequestHandler):
     def do_GET(self):
