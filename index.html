@@ -473,6 +473,9 @@ $('search').onsubmit=e=>{e.preventDefault();clearTimeout(typing);search()};
 $('q').oninput=$('num').oninput=later;$('lang').onchange=search;
 // Fiche complète d'une carte : cote française, bonne fiche Cardmarket et taux de change
 let taux;
+// Fiche et repère Cardmarket propres à chaque motif de reverse (Poké Ball, Master Ball…)
+const FOILS={pokeball:'pokeball',masterball:'masterball',energie:'energy','love ball':'loveball','copain ball':'friendball','rapide ball':'quickball','sombre ball':'duskball','team rocket':'rocket'};
+function motifs(c){const o={};for(const v of c.variants_detailed||[]){const f=FOILS[String(v.foil||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()],p=v.pricing?.cardmarket,i=v.thirdParty?.cardmarket;if(f&&!v.stamp?.length&&i>0)o['reverse_'+f]=[i,p?.['trend-holo']||p?.['avg30-holo']||p?.trend||0]}return o}
 async function lireVentes(q){const r=await fetch('/ventes?'+new URLSearchParams({...q,f:2}));if(!r.ok)throw Error('ventes');return r.json()}
 // ventes : 0 sans, 1 le prix seulement, 2 avec les dernières ventes
 async function loadCard(id,lang,leger,ventes=2){
@@ -655,7 +658,7 @@ const COL={catalogue:()=>index('fr'),trouver:find,dist,etiquette:label,reconnait
   ventes:lireVentes,venVue,prixVentes:(v,e,id)=>prixVentes(v,e,cfg,ancien(id)),
   lire(){return this.garde??load('pk-col',null)},poser(c){this.garde=c;try{localStorage.setItem('pk-col',JSON.stringify(c))}catch{}},garder(c){this.garde=c;return store('pk-col',c)},
   // Cote d'une carte, avec les mêmes règles que l'écran « Estimer ». b : cote Near Mint, r et rr : repères Cardmarket (carte, reverse), cm : fiche Cardmarket
-  async coter(id,lang,plein){const c=await loadCard(id,lang,!plein,0);if(c.crew?.panne)throw Error('cote');const s=autoSnap(c,'NM'),v=cmPrices(c,'rev');if(!plein&&lang==='fr'&&s.base>0&&!s.sur)return this.coter(id,lang,true);return {b:s.base,r:s.rep||0,rr:lang==='fr'&&s.rep&&v.length?cents(quantile(v,.5)):0,h:lang==='fr'&&s.base>0&&!s.sur?1:0,cm:plein?s.cm:0,f:plein?1:0,d:Date.now()}}};
+  async coter(id,lang,plein){const c=await loadCard(id,lang,!plein,0);if(c.crew?.panne)throw Error('cote');const s=autoSnap(c,'NM'),v=cmPrices(c,'rev');if(!plein&&lang==='fr'&&s.base>0&&!s.sur)return this.coter(id,lang,true);return {b:s.base,r:s.rep||0,rr:lang==='fr'&&s.rep&&v.length?cents(quantile(v,.5)):0,h:lang==='fr'&&s.base>0&&!s.sur?1:0,cm:plein?s.cm:0,f:plein?1:0,vd:motifs(c),d:Date.now()}}};
 function LIVE(){return !!(document.documentElement.dataset.web&&isSecureContext&&navigator.mediaDevices?.getUserMedia)}
 async function rangerLot(l,scan){
   if(!l.length)return;try{const m=await import('/collection.mjs');await m.proposer(l,COL,scan,t=>{$('lotmsg').textContent=t;$('lotrange').textContent=t})}

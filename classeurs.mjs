@@ -57,19 +57,50 @@ export async function chercher(U, texte) {
   const B = [...new Map(R.filter(r => r.length).map(r => [r[0].pk, r[0]])).values()], inconnus = P.filter((t, i) => !R[i].length);
   return { choix: B.length ? [{ nom: B.map(b => b.nom).join(', '), pk: B.map(b => b.pk).join(', '), nb: B.reduce((n, b) => n + b.nb, 0), serie: B.every(b => b.serie), plus: 1 }] : [], inconnus };
 }
+// --- Versions : chaque impression d'une carte a sa propre case ---
+// Motifs des reverses : libellé, nom chez CollectValue
+const MOTIFS = { pokeball: 'Poké Ball', masterball: 'Master Ball', energy: 'Énergie', loveball: 'Love Ball', friendball: 'Copain Ball', quickball: 'Rapide Ball', duskball: 'Sombre Ball', 'team-rocket': 'Team Rocket' };
+const REFLETS = { cosmos: 'Holo Cosmos', 'cracked-ice': 'Holo Cracked Ice', galaxy: 'Holo Galaxie', tinsel: 'Holo Guirlande' };
+const DOUTE = 'Version signalée dans le catalogue, sans preuve d\'une impression en français. Tu peux la retirer du classeur.';
+// Tampons : libellé, puis petite série où les ranger. Sans série, la carte reste à côté de son visuel.
+const TAMPONS = { 'player-rewards-program': ['Tampon Play! Pokémon', 'Play! Pokémon'], snowflake: ['Tampon flocon', 'Calendriers de l\'Avent'], 'countdown-calendar': ['Tampon calendrier', 'Calendriers de l\'Avent'], 'poke-ball-league': ['Tampon Ligue Poké Ball', 'Ligue Pokémon'], 'great-ball-league': ['Tampon Ligue Super Ball', 'Ligue Pokémon'], 'ultra-ball-league': ['Tampon Ligue Hyper Ball', 'Ligue Pokémon'], 'master-ball-league': ['Tampon Ligue Master Ball', 'Ligue Pokémon'], 'professor-program': ['Tampon Programme Professeur', 'Programme Professeur'], 'pre-release': ['Tampon Avant-première', 'Avant-premières'], winner: ['Tampon Winner', 'Championnats'], 'regional-championships': ['Championnats régionaux', 'Championnats'], 'national-championships': ['Championnats nationaux', 'Championnats'], 'international-championship-europe': ['Championnat international, Europe', 'Championnats'], 'pokemon-day': ['Tampon Journée Pokémon'], 'pokemon-together': ['Tampon Pokémon Ensemble'], horizons: ['Tampon Horizons'], 'toys-r-us': ['Tampon Toys "R" Us'] };
+const SERIES = ['Championnats', 'Play! Pokémon', 'Ligue Pokémon', 'Programme Professeur', 'Avant-premières', 'Calendriers de l\'Avent', 'Grand format'];
+const tampon = t => TAMPONS[t] || (/^worlds-20\d\d$/.test(t) ? ['Championnats du Monde ' + t.slice(7), 'Championnats'] : null);
+// Les versions d'une carte, en mots courts : n normale, h holo, r reverse, e1 édition 1, sinon le motif ou le tampon
+export function codes(id, V) {
+  const T = new Set(), ex = /^ex\d/.test(id);
+  for (const v of V || []) {
+    const st = v.stamp || [], foil = v.foil === 'gold' || v.foil === 'rainbow' ? null : v.foil;
+    if (v.size === 'jumbo') T.add('jumbo');
+    else if (st.includes('1st-edition')) T.add('e1');
+    else if (st.length && !(v.type === 'reverse' && st.length === 1 && st[0] === 'set-logo' && /^(ex|dp)\d/.test(id))) { if (st.length === 1 && tampon(st[0])) T.add(st[0]); }
+    else if (foil === 'league') T.add('ligue'); else if (foil === 'player-reward') T.add('player-rewards-program');
+    else if (foil && !(ex && foil === 'energy')) { if (MOTIFS[foil] || REFLETS[foil]) T.add(foil); }
+    else T.add({ normal: 'n', holo: 'h' }[v.type] || (v.type === 'reverse' ? 'r' : 'n'));
+  }
+  // Le reflet est celui de la carte elle-même quand elle n'existe pas sans lui
+  if (!T.has('n') && !T.has('h') && !T.has('e1')) { const z = [...T].find(t => REFLETS[t]); if (z) T.delete(z); }
+  return [...T].join(' ');
+}
+const graphe = async q => { const r = await fetch('https://api.tcgdex.net/v2/graphql', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ query: q }), referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(25000) }), j = r.ok ? await r.json() : null; if (!j?.data) throw Error('versions'); return j.data; };
+const CHAMPS = '{id variants_detailed{type size foil stamp}}';
+async function versions(ids) {
+  const M = new Map(), P = []; for (let i = 0; i < ids.length; i += 60) P.push(ids.slice(i, i + 60)); let n = 0;
+  await Promise.all([0, 1, 2].map(async () => { while (n < P.length) { const d = await graphe('{' + P[n++].map((id, i) => `c${i}:card(id:${JSON.stringify(id)})${CHAMPS}`).join(' ') + '}'); for (const c of Object.values(d)) if (c) M.set(c.id, codes(c.id, c.variants_detailed)); } }));
+  return M;
+}
 async function fabriquer(U, noms) {
-  const [ix, B] = await Promise.all([U.catalogue(), lireBlocs()]), vus = new Map(), rev = new Set();
+  const [ix, B] = await Promise.all([U.catalogue(), lireBlocs()]), vus = new Map();
   await Promise.all(noms.split(', ').map(async n => {
     if (!n.startsWith('set:')) { for (const x of (await nommer(U, ix, n))?.L || []) if (!vus.has(x.c.id)) vus.set(x.c.id, { x }); return; }
     const s = n.slice(4), L = ix.cards.filter(x => mere(x.sid) === s); for (const x of L) vus.set(x.c.id, { x, serie: 1 });
-    for (const r of await Promise.all([...new Set(L.map(x => x.sid))].map(i => api('cards?variants.reverse=true&set.id=' + encodeURIComponent(i))))) for (const c of r) rev.add(c.id);
   }));
-  const V = [...vus.values()], neufs = [...new Set(V.map(({ x }) => x.sid).filter(s => !B.series[s] && s !== 'np'))];
+  const V = [...vus.values()], vers = await versions([...vus.keys()]), neufs = [...new Set(V.map(({ x }) => x.sid).filter(s => !B.series[s] && s !== 'np'))];
   await Promise.all(neufs.map(async s => { const d = await api('sets/' + s); B.series[s] = [d.serie.id, d.releaseDate || '9999']; B.blocs[d.serie.id] ??= [d.serie.name, d.releaseDate || '9999']; }));
-  // Une ligne par carte : identifiant, numéro, nom, image, série, nom de série, nombre officiel, bloc, existe en reverse, classeur de série
+  // Une ligne par carte : identifiant, numéro, nom, image, série, nom de série, nombre officiel, bloc, versions, classeur de série
   const l = V.filter(({ x }) => B.series[x.sid] && B.series[x.sid][0] !== 'tcgp').map(o => { const [bloc, date] = B.series[o.x.sid]; return { ...o, bloc, date }; })
     .sort((a, b) => (B.blocs[b.bloc][1] || '').localeCompare(B.blocs[a.bloc][1] || '') || b.date.localeCompare(a.date) || a.x.sid.localeCompare(b.x.sid) || a.x.c.localId.localeCompare(b.x.c.localId, 'fr', { numeric: true }))
-    .map(({ x, bloc, serie }) => [x.c.id, x.c.localId, x.c.name, x.c.image || '', x.sid, x.setName, x.off || 0, B.blocs[bloc][0], serie && rev.has(x.c.id) ? 1 : 0, serie ? 1 : 0]);
+    .map(({ x, bloc, serie }) => [x.c.id, x.c.localId, x.c.name, x.c.image || '', x.sid, x.setName, x.off || 0, B.blocs[bloc][0], vers.get(x.c.id) || '', serie ? 1 : 0]);
   let ty = ''; const p = l.find(r => !r[9]); if (p) try { ty = (await api('cards/' + encodeURIComponent(p[0]))).types?.[0] || ''; } catch {}
   return { l, ty };
 }
@@ -77,14 +108,23 @@ const FIN = /^(Collection McDonald|POP|Kits du dresseur|Autre)/;
 const PROMO = { svp: 'Promo SV', mep: 'Promo ME', basep: 'Promo Wizards' };
 export async function prefait(U, cl, noms) {
   if (!memo.has(noms)) memo.set(noms, (async () => {
-    const g = garde(noms); if (g?.v === 2 && g.l?.length && Date.now() - g.d < 7 * JOUR) return g.l;
-    try { const z = await fabriquer(U, noms); if (z.l.length) { try { localStorage.setItem('pk-pre:' + noms, JSON.stringify({ v: 2, d: Date.now(), ...z })); } catch {} return z.l; } throw Error('vide'); } catch (e) { if (g?.l?.length) return g.l; memo.delete(noms); throw e; }
+    const g = garde(noms); if (g?.v === 3 && g.l?.length && Date.now() - g.d < 7 * JOUR) return g.l;
+    try { const z = await fabriquer(U, noms); if (z.l.length) { try { localStorage.setItem('pk-pre:' + noms, JSON.stringify({ v: 3, d: Date.now(), ...z })); } catch {} return z.l; } throw Error('vide'); } catch (e) { if (g?.l?.length) return g.l; memo.delete(noms); throw e; }
   })());
-  const S = new Map(); for (const [id, num, n, im, sid, s, off, bloc, rev, serie] of await memo.get(noms)) {
+  const S = new Map(), F = new Map(SERIES.map(t => [t, []])); for (const [id, num, n, im, sid, s, off, bloc, vers, serie] of await memo.get(noms)) {
     const pro = /p$/.test(sid) && !/^pop/.test(sid), t = serie ? s : pro && !FIN.test(bloc) ? bloc + ' : promos' : bloc; if (!S.has(t)) S.set(t, []);
     const c = { k: cleDe(cl, id), n, s: PROMO[sid] || s, num, id, q: U.etiquette(num, sid, off), pv: 1, pre: 1, ref: { id, localId: num, ...(im ? { image: im } : {}) }, ...(!im && pro ? { o: 'Promo sans image française dans le catalogue : elle n\'a peut-être pas été imprimée en français. Tu peux la retirer du classeur.' } : {}), ...(serie ? { mst: 1 } : {}) }; S.get(t).push(c);
-    if (rev) { c.v = 'Normale ou holo'; S.get(t).push({ ...c, k: c.k + '~r', v: 'Reverse', pv: 2, fx: 'rev', h: id + '!r' }); }
+    const T = vers === 1 ? ['r'] : String(vers || '').split(' ').filter(Boolean), de = t => T.includes(t), Z = [];
+    const plus = (cle, v, o, fin) => Z.push([{ ...c, o: undefined, pv: 0, ...o, k: c.k + '~' + cle, v, h: id + '!' + cle }, fin]);
+    if (de('n') && de('h')) plus('h', 'Holo', {}); if (de('e1')) plus('e1', 'Édition 1', { b: 'Édition 1' }); if (de('r')) plus('r', 'Reverse', { pv: 2, fx: 'rev' });
+    for (const m in MOTIFS) if (de(m)) plus(m, 'Reverse ' + MOTIFS[m], { pv: 2, b: MOTIFS[m], fx: m === 'energy' ? 'nrj' : 'ball', cv: 'reverse_' + m.replace('team-', '') });
+    for (const m in REFLETS) if (de(m)) plus(m, REFLETS[m], { fx: m === 'cracked-ice' ? 'ice' : 'cos', ...(m === 'cosmos' || m === 'cracked-ice' ? { cv: m } : {}), o: DOUTE });
+    if (de('ligue')) plus('ligue', 'Reverse Ligue', { fx: 'rev', o: DOUTE }, 'Ligue Pokémon');
+    for (const m of T) { const x = tampon(m); if (x) plus(m, x[0], { b: x[0].replace('Tampon ', ''), o: DOUTE }, x[1]); }
+    if (de('jumbo')) plus('jumbo', 'Jumbo', { b: 'Jumbo', cv: '', mo: 'jumbo', o: DOUTE }, 'Grand format');
+    if (Z.some(([, fin]) => !fin)) c.v = de('e1') ? 'Illimitée' : de('n') ? 'Normale' : de('h') ? 'Holo' : 'Normale ou holo'; if (Z.length) c.vx = 1;
+    for (const [x, fin] of Z) (fin ? F.get(fin) : S.get(t)).push(x);
   }
-  const L = [...S]; return [...L.filter(([t]) => !FIN.test(t)), ...L.filter(([t]) => FIN.test(t))].map(([t, c], i) => ({ id: 'b' + i, t, c }));
+  const L = [...S]; return [...L.filter(([t]) => !FIN.test(t)), ...L.filter(([t]) => FIN.test(t)), ...[...F].filter(([, c]) => c.length)].map(([t, c], i) => ({ id: 'b' + i, t, c }));
 }
 export const oublier = noms => { memo.delete(noms); try { localStorage.removeItem('pk-pre:' + noms); } catch {} };

@@ -38,6 +38,8 @@ function prix(c, e = etat(c)) {
   if (new Set(L.map(x => String(x[1]).slice(0, 10))).size >= 2 && P[n - 1] <= P[0] * 1.6) { const p = U.cents((P[(n - 1) >> 1] + P[n >> 1]) / 2); return { p, k: 1, b: p, t: 'ventes', ven: { reel: n, sur: true, why: `${n} ventes réussies en ${e || 'NM'} depuis que tu as noté ton prix` } }; }
   return { p: m, t: 'ton prix' };
 }
+// Repère Cardmarket de la bonne version : les reverses à motif ont leur propre fiche
+const motif = c => /^reverse_/.test(c.cv || ''), repere = (c, q) => motif(c) ? q.vd?.[c.cv]?.[1] || 0 : c.pv === 2 ? q.rr : q.r;
 function estimer(c, e) {
   const q = cote(c), v = c.pc;
   // D'abord les ventes réussies. Peu nombreuses, elles passent après une cote Near Mint fiable.
@@ -47,7 +49,7 @@ function estimer(c, e) {
   if (v && !(c.pv === 1 && q?.b > 0)) { const k = !e ? 1 : Math.min(1, U.coef(e) / U.coef(v.e)); return { p: U.cents(v.p * k), k, b: v.p, h: v.x, bou: 1, t: v.x ? 'à vérifier' : 'boutique' }; }
   if (!q || !c.pv) return null;
   if (c.pv === 1 && q.b > 0) { const k = !e || e === 'NM' ? 1 : U.coef(e); return { p: U.cents(q.b * k), k, b: q.b, h: q.h, t: q.h ? 'à vérifier' : k < 1 ? U.pct(k) : '' }; }
-  const r = c.pv === 2 ? q.rr : q.r; return col.r && r > 0 ? { p: r, t: 'repère', rep: 1 } : null;
+  const r = repere(c, q); return col.r && r > 0 ? { p: r, t: 'repère', rep: 1 } : null;
 }
 // --- Ventes réussies (CollectValue) : tout le classeur Pikachu d'un coup, le reste carte par carte, relu chaque jour ---
 let ven = null, venFile = false, venStop = false;
@@ -63,18 +65,25 @@ function ligneV(c) {
 }
 const cleV = c => cle(c) + '|' + versionV(c) + (c.mo ? '|' + c.mo : ''), specV = c => ({ ...(versionV(c) ? { version: versionV(c) } : {}), ...(c.mo ? { mots: c.mo } : {}) }), frV = c => c.id && (c.lang || 'fr') === 'fr' && versionV(c) !== null;
 function vente(c) {
-  if (!ven || !frV(c)) return null; const y = ven.c[cleV(c)]; if (y && Date.now() - y.d < 10 * JOUR) return y;
+  if (!ven || !frV(c)) return null; const y = ven.c[cleV(c)]; if (y && Date.now() - y.d < (y.N != null ? 31 : 10) * JOUR) return y;
+  if (versionV(c) && !c.mo) { const z = ven.c[cle(c) + '|'], p = z?.vs?.[versionV(c)]; if (p > 0 && Date.now() - z.d < 31 * JOUR) return { i: z.i, p, n: 1, u: z.u, l: [] }; }
   if (!versionV(c) && !c.mo) { const x = ligneV(c); if (x) return { i: x[0], p: x[4], n: x[5], u: x[6] }; } return null;
 }
 // Le détail par état ne se demande que s'il change vraiment le prix : tes cartes et celles qui valent plus de 15 €
-const aLire = c => { if (!frV(c)) return 0; const y = ven.c[cleV(c)], g = etat(c), l = ligneV(c), v = versionV(c) || c.mo; if (c.mst && !l) return g && cote(c)?.b >= 5 && !(y && Date.now() - y.d < 9 * JOUR) ? 2 : 0; if (y && Date.now() - y.d < (g ? JOUR : 7 * JOUR)) return 0; const base = l ? l[4] : 0; if (v) return l && (g || base >= 15 || !y) ? g ? 2 : 1.5 : c.perso && !l ? 2 : 0; if (col.m[c.k] > 0 && l && base < 5 && y && Date.now() - y.d < 7 * JOUR) return 0; return l ? base >= 15 || g && base >= 5 || col.m[c.k] > 0 ? g ? 3 : 1 : 0 : c.perso ? 2 : 0; };
-async function lireVente(c) {
-  const l = ligneV(c), r = await U.ventes(l ? { id: l[0], detail: 1, ...specV(c) } : { carte: c.n, num: c.q || c.num || '', ext: c.s || '', sid: c.id.slice(0, c.id.lastIndexOf('-')), detail: 1, ...specV(c) });
+const aLire = c => { if (!frV(c)) return 0; const y = ven.c[cleV(c)], g = etat(c), l = ligneV(c), v = versionV(c) || c.mo; if (c.mst && !l) return g && cote(c)?.b >= 5 && !(y && Date.now() - y.d < 9 * JOUR) ? 2 : 0; const age = y ? Date.now() - y.d : 1e15; if (age < (g && !v ? JOUR : 7 * JOUR)) return 0;
+  // Rien de neuf dans la liste du jour : inutile de redemander le détail
+  if (y && l && !v && y.N === l[5] && y.P === l[4] && age < 30 * JOUR && !(y.sd && !aSec())) return 0;
+  const base = l ? l[4] : 0; if (v) return l && (g || !c.pre && (base >= 15 || !y)) ? g ? 2 : 1.5 : c.perso && !l ? 2 : 0; return l ? base >= 15 || g && base >= 5 || col.m[c.k] > 0 ? g ? 3 : 1 : c.vx ? .8 : 0 : c.perso ? 2 : 0; };
+// Quota mensuel de ventes détaillées atteint : on retente seulement tous les trois jours
+const aSec = () => Date.now() - (ven.mois || 0) < 3 * JOUR;
+async function lireVente(c, vu) {
+  const l = ligneV(c), veut = vu || etat(c) || col.m[c.k] > 0 || l?.[4] >= 15 || !l || c.mo, det = veut && !aSec(), r = await U.ventes(l ? { id: l[0], ...(det ? { detail: 1 } : {}), ...specV(c) } : { carte: c.n, num: c.q || c.num || '', ext: c.s || '', sid: c.id.slice(0, c.id.lastIndexOf('-')), detail: 1, ...specV(c) });
   const av = ven.c[cleV(c)]?.l || [], neuves = (r.dernieres || []).map(y => [y[0], y[1], '', '', '', y[5]]); // si le détail manque un jour, les ventes déjà connues restent
-  ven.c[cleV(c)] = r.trouve ? { i: r.id, p: r.prix || 0, n: r.nb || 0, u: r.page || '', x: r.vieux ? 1 : 0, l: neuves.length || !r.nb ? neuves : av, g: r.gradees || [], d: Date.now() } : { p: 0, n: 0, d: Date.now() }; garderVen(); chiffrer();
+  if (r.cause?.[0] === 'mois') ven.mois = Date.now(); const sd = !!veut && (!det || !!r.partiel), vs = Object.fromEntries((r.versions || []).filter(x => x[2] > 0).map(x => [x[0], x[2]]));
+  ven.c[cleV(c)] = r.trouve ? { ...(l ? { N: l[5], P: l[4] } : {}), ...(sd ? { sd: 1 } : {}), ...(Object.keys(vs).length ? { vs } : {}), i: r.id, p: r.prix || 0, n: r.nb || 0, u: r.page || '', x: r.vieux ? 1 : 0, l: neuves.length || !r.nb ? neuves : av, g: r.gradees || [], d: Date.now() } : { p: 0, n: 0, d: Date.now() }; garderVen(); chiffrer();
 }
 // La carte que tu regardes passe devant toutes les autres
-const lireTout = c => { if (ven?.t && !venStop && frV(c) && !(ven.c[cleV(c)]?.d > Date.now() - JOUR)) return lireVente(c).catch(() => {}); };
+const lireTout = c => { if (ven?.t && !venStop && frV(c) && !(ven.c[cleV(c)]?.d > Date.now() - JOUR)) return lireVente(c, 1).catch(() => {}); };
 async function pomperVentes() {
   if (venFile || venStop) return; venFile = true;
   try {
@@ -100,7 +109,7 @@ function chiffrer() {
   tete.i.hidden = !tete.i.textContent; if (dou && !att) { tete.i.textContent += ` ${dou} prix à vérifier, hors total.`; tete.i.hidden = false; }
 }
 // Les cotes de toutes les cartes se relisent une fois par jour, quand le classeur est à l'écran, celles que tu as d'abord
-const fraiche = c => new Date(cote(c)?.d || 0).toDateString() === new Date().toDateString();
+const fraiche = c => !(motif(c) && cote(c) && !cote(c).vd) && new Date(cote(c)?.d || 0).toDateString() === new Date().toDateString();
 let actifs = 0, panne = false, rates = 0, minuteur = 0;
 const enCours = new Set(), visible = () => box && !box.hidden && !document.hidden && !mode?.ouvert;
 function pomper() {
@@ -108,7 +117,7 @@ function pomper() {
   const T = cartes().filter(c => aCoter(c) && !fraiche(c) && !enCours.has(cle(c))).sort((a, b) => !!etat(b) - !!etat(a) || !!cote(a) - !!cote(b));
   while (actifs < 4 && T.length) {
     const c = T.shift(), k = cle(c); if (enCours.has(k)) continue; enCours.add(k); actifs++;
-    U.coter(c.id, c.lang || 'fr').then(q => { cotes[k] = { ...q, ...(cotes[k]?.f ? { cm: cotes[k].cm, f: 1 } : {}) }; rates = 0; }, e => { if (/404/.test(e.message)) cotes[k] = { b: 0, r: 0, rr: 0, d: Date.now() }; else if (++rates > 5) panne = true; })
+    U.coter(c.id, c.lang || 'fr').then(q => { cotes[k] = { ...q, ...(cotes[k]?.f ? { cm: cotes[k].cm, f: 1 } : {}) }; rates = 0; }, e => { if (/404/.test(e.message)) cotes[k] = { b: 0, r: 0, rr: 0, vd: {}, d: Date.now() }; else if (++rates > 5) panne = true; })
       .finally(() => { actifs--; setTimeout(() => enCours.delete(k), cotes[k] ? 0 : 6000); minuteur ||= setTimeout(() => { minuteur = 0; garderCotes(); chiffrer(); }, 500); pomper(); });
   }
 }
@@ -240,8 +249,8 @@ function fenetre(titre, ...x) {
 function maj(c) { const y = scrollY; dessiner(); scrollTo(0, y); [...box.querySelectorAll('.clpoche')].find(b => b.dataset.k === c.k)?.focus({ preventScroll: true }); }
 // Recherche eBay et Cardmarket de la version exacte
 function liens(c, e) {
-  const v = c.v || '', x = [[/sans holo/, 'logo non holo'], [/^Tampon Détective/, 'stamp'], [/^Code/, v.replace('Code ', '')], [/2020, tampon/, 'académie combat'], [/2022, tampon/, 'académie combat'], [/dos japonais/, 'world collection'], [/dos anglais/, 'world collection'], [/Toys/, 'toys r us'], [/Play!/, 'play pokemon'], [/Jumbo/, 'jumbo'], [/Cosmos/, 'cosmos'], [/Cracked/, 'cracked ice'], [/Water/, 'water web'], [/calendrier/, 'calendrier'], [/Journée/, 'pokemon day'], [/Copain/, 'copain ball'], [/queue de/, 'world collection'], [/Winner/, 'winner'], [/Ensemble/, 'pokemon ensemble'], [/20 ans/, 'stamp 20 ans'], [/^Tampon Pokémon GO/, 'stamp']].find(([r]) => r.test(v) && !/^Offerte/.test(v));
-  return U.liens({ nom: c.n, sous: '', carte: c.n, num: c.q || c.num || '', lang: c.lang || 'fr', etat: e || etat(c) || 'NM', cm: c.cm || !c.ce && cote(c)?.cm || 0, ce: c.ce || 0, variant: /^Reverse(?! sans)/i.test(v) ? 'rev' : 'normal', ed: v === 'Édition 1' ? 'first' : v === 'Illimitée' ? 'unl' : '', extra: x?.[1] || (c.perso && !c.pv ? v : '') });
+  const v = c.v || '', x = [[/sans holo/, 'logo non holo'], [/^Tampon Détective/, 'stamp'], [/^Code/, v.replace('Code ', '')], [/2020, tampon/, 'académie combat'], [/2022, tampon/, 'académie combat'], [/dos japonais/, 'world collection'], [/dos anglais/, 'world collection'], [/Toys/, 'toys r us'], [/Play!/, 'play pokemon'], [/Jumbo/, 'jumbo'], [/Cosmos/, 'cosmos'], [/Cracked/, 'cracked ice'], [/Water/, 'water web'], [/calendrier/, 'calendrier'], [/Journée/, 'pokemon day'], [/Copain/, 'copain ball'], [/Poké Ball/, 'poke ball'], [/Master Ball/, 'master ball'], [/Love Ball/, 'love ball'], [/Rapide/, 'rapide ball'], [/Sombre/, 'sombre ball'], [/Rocket$/, 'team rocket'], [/Reverse Énergie/, 'energie'], [/Horizons/, 'horizons'], [/Avant-première/, 'avant premiere'], [/Ligue/, 'ligue'], [/Professeur/, 'professeur'], [/flocon/, 'flocon'], [/queue de/, 'world collection'], [/Winner/, 'winner'], [/Ensemble/, 'pokemon ensemble'], [/20 ans/, 'stamp 20 ans'], [/^Tampon Pokémon GO/, 'stamp']].find(([r]) => r.test(v) && !/^Offerte/.test(v));
+  return U.liens({ nom: c.n, sous: '', carte: c.n, num: c.q || c.num || '', lang: c.lang || 'fr', etat: e || etat(c) || 'NM', cm: c.cm || motif(c) && cote(c)?.vd?.[c.cv]?.[0] || !c.ce && !motif(c) && cote(c)?.cm || 0, ce: c.ce || 0, variant: /^Reverse(?! sans)/i.test(v) ? 'rev' : 'normal', ed: v === 'Édition 1' ? 'first' : v === 'Illimitée' ? 'unl' : '', extra: x?.[1] || (c.perso && !c.pv ? v : '') });
 }
 // Sous ton prix : ce que j'estime de mon côté, et la vente récente qui attend confirmation
 function aide(c, e) {
@@ -256,7 +265,7 @@ function fiche(c) {
   for (const [k, nom] of Object.entries(U.CONDS)) { const b = bt(nom, '', () => { choix = k; marquer(); voir(); }); b.dataset.e = k; g.append(b); } marquer();
   const v = visuel(c, true); v.classList.add('grand');
   const pv = el('strong', '', { className: 'clpv' }), note = el('p', '', { className: 'mut' }), L = el('div', null, { className: 'clliens' }), cm = el('a', 'Cardmarket', { target: '_blank', rel: 'noopener' }), eb = el('a', 'eBay : ventes réussies', { target: '_blank', rel: 'noopener' }); L.append(cm, eb);
-  const voir = () => { V.hidden = !(vente(c)?.i && vente(c).n > 0); const x = prix(c, choix), m = col.m[c.k], q = cote(c), r = q && (c.pv === 2 ? q.rr : q.r), l = liens(c, choix); cm.href = l.cm; eb.href = l.sold; pv.textContent = x ? U.eur(x.p) : attend(c) && !panne ? 'Recherche de la cote…' : 'Sans prix';
+  const voir = () => { V.hidden = !(vente(c)?.i && vente(c).n > 0); const x = prix(c, choix), m = col.m[c.k], q = cote(c), r = q && repere(c, q), l = liens(c, choix); cm.href = l.cm; eb.href = l.sold; pv.textContent = x ? U.eur(x.p) : attend(c) && !panne ? 'Recherche de la cote…' : 'Sans prix';
     note.textContent = [x?.t === 'ton prix' ? aide(c, choix) : x?.ven ? `${x.ven.reel ? 'Prix constaté : ' : 'Prix calculé : '}${x.ven.why}.${x.k < 1 ? ` Ici, ${U.pct(x.k)} de ${U.eur(U.cents(x.b))}, le prix Near Mint.` : ''}${x.ven.sur ? '' : ' À prendre avec prudence.'}` : x?.bou ? `${c.pc.n > 1 ? `Prix du milieu de ${c.pc.n} boutiques` : 'Prix demandé par une seule boutique'}, en ${U.CONDS[c.pc.e]}. Ce n'est pas un prix de vente constaté.${x.k < 1 ? ` Ici, ${U.pct(x.k)} de ${U.eur(x.b)} pour ton état.` : ''}${x.h ? ' Les boutiques ne sont pas d\'accord : il ne compte pas dans le total.' : ''}` : x?.k < 1 ? `Prix calculé : ${U.pct(x.k)} de ${U.eur(x.b)}, la cote Near Mint.` : x?.rep ? '' : x ? 'Cote Near Mint.' : attend(c) && !panne ? '' : 'Pas de cote française fiable pour cette version.', !x?.bou && !x?.ven && x?.b && q?.h ? 'Elle vient d\'une annonce isolée, bien au-dessus du marché : elle ne compte pas dans le total. Vérifie les ventes réussies, puis saisis ton prix.' : '', m > 0 && x && x.t !== 'ton prix' ? `Tu avais noté ${U.eur(m)} : ${x.p === m ? 'pareil' : U.eur(U.cents(Math.abs(x.p - m))) + (x.p > m ? ' de plus' : ' de moins')} aujourd'hui.` : '', r > 0 ? `Repère Cardmarket, ${c.pv ? 'toutes langues' : 'toutes langues et sans distinguer cette version'} : ${U.eur(r)}.` : ''].filter(Boolean).join(' '); };
   const id = 'clp' + Math.random().toString(36).slice(2, 7), pi = el('input', null, { id, inputMode: 'decimal', placeholder: 'Facultatif', autocomplete: 'off', value: col.m[c.k] > 0 ? String(col.m[c.k]).replace('.', ',') : '' }); pi.onchange = () => { const n = parseFloat(pi.value.replace(/[\s€]/g, '').replace(',', '.')); noter(c.k, n); garder(); voir(); chiffrer(); };
   const B = el('details', null, { className: 'clbou' }), BL = c.pc?.l || [], lien = u => /^https:\/\//.test(u) ? u : '#';
@@ -330,7 +339,11 @@ function place(x) {
   if (x.variant === 'rev') return v(/^Reverse/); if (x.variant === 'stamp') return /toys/i.test(x.stamp || '') ? v(/Toys/) : /play/i.test(x.stamp || '') ? v(/Play!/) : null; if (x.ed === 'first') return v(/^Édition 1$/);
   return L.find(({ c }) => c.pv === 1)?.c || v(/^(Normale|Illimitée|)$/) || null;
 }
-const dansPre = (x, id) => (x.lang || 'fr') === 'fr' && !x.extra && x.variant !== 'stamp' && x.ed !== 'first' ? cartesPre(id).flatMap(s => s.c).find(c => c.id === x.id && (c.pv === 2) === (x.variant === 'rev')) : null;
+function dansPre(x, id) {
+  if ((x.lang || 'fr') !== 'fr' || !x.id) return null; const L = cartesPre(id).flatMap(s => s.c).filter(c => c.id === x.id), dit = net(x.extra || (x.variant === 'stamp' ? x.stamp || '?' : '')).replace(/^(tampon|reverse|holo) /, '').replace(/pokeball/, 'poke ball').replace(/masterball/, 'master ball');
+  if (x.extra || x.variant === 'stamp') return dit.length > 3 && L.find(c => net(c.v).includes(dit)) || null;
+  return L.find(c => x.ed === 'first' ? c.v === 'Édition 1' : x.variant === 'rev' ? c.v === 'Reverse' : c.pv === 1) || null;
+}
 function ranger(l, cible) {
   const N = new Map(); let deja = 0;
   if (cible === 'auto' && l.some(x => !place(x) && !col.c.some(z => dansPre(x, z.id))) && !col.c.some(c => c.id === 'divers')) col.c.push({ id: 'divers', n: 'Divers' });
@@ -365,7 +378,7 @@ const decoder = t => nettoyer(JSON.parse(new TextDecoder().decode(Uint8Array.fro
 function nettoyer(o) {
   const e = {}, m = {}, j = {}, x = v => String(v || '').slice(0, 80), K = /^[\w.~-]{1,64}$/, liste = a => (Array.isArray(a) ? a : []).slice(0, 5000);
   for (const k in o.e) if (K.test(k) && typeof o.e[k] === 'string' && Object.hasOwn(U.CONDS, o.e[k])) e[k] = o.e[k]; for (const k in o.m || {}) if (K.test(k) && +o.m[k] > 0) { m[k] = U.cents(+o.m[k]); if (/^\d{4}-\d\d-\d\d$/.test(o.d?.[k])) j[k] = o.d[k]; }
-  const c = liste(o.c).filter(c => c && /^[a-z0-9]{1,20}$/.test(c.id) && c.id !== PIKA).map(c => { const y = { id: c.id, n: x(c.n) || 'Classeur' }; if (c.pk) y.pk = x(c.pk); const h = liste(c.h).filter(k => typeof k === 'string' && /^[\w.%!?-]{1,40}$/.test(k)); if (h.length) y.h = h; return y; }), I = new Set(c.map(c => c.id));
+  const c = liste(o.c).filter(c => c && /^[a-z0-9]{1,20}$/.test(c.id) && c.id !== PIKA).map(c => { const y = { id: c.id, n: x(c.n) || 'Classeur' }; if (c.pk) y.pk = x(c.pk); const h = liste(c.h).filter(k => typeof k === 'string' && /^[\w.%!?-]{1,64}$/.test(k)); if (h.length) y.h = h; return y; }), I = new Set(c.map(c => c.id));
   const p = liste(o.p).filter(c => c && typeof c.k === 'string' && /^[px]/.test(c.k) && K.test(c.k)).map(c => { const y = { k: c.k, n: x(c.n) || cat.nom, s: x(c.s), num: x(c.num), v: x(c.v), sec: x(c.sec), perso: 1 }; if (c.q) y.q = x(c.q); if (typeof c.img === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(c.img)) y.img = c.img; if (I.has(c.cl)) y.cl = c.cl; if (typeof c.id === 'string' && /^[\w.-]{1,40}$/.test(c.id)) { y.id = c.id; y.lang = /^[a-z-]{2,5}$/i.test(c.lang) ? c.lang : 'fr'; y.pv = [1, 2].includes(c.pv) ? c.pv : 0; const im = c.ref?.image; y.ref = { id: c.id, localId: x(c.ref?.localId) }; if (typeof im === 'string' && im.startsWith('https://assets.tcgdex.net/')) y.ref.image = im.slice(0, 200); } return y; });
   return { e, m, d: j, c, p };
 }
