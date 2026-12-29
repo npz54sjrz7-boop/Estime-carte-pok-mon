@@ -164,7 +164,7 @@ section.clbloc{background:none;box-shadow:none;border:0;padding:0;margin:22px 0 
 .cllegende{display:block;margin-top:6px;font-size:.72rem;line-height:1.3;font-weight:400}.cllegende b,.cllegende span{display:block;overflow-wrap:anywhere}.cllegende span{color:var(--mut)}.clpoche.manque .cllegende b{font-weight:500}
 .clbas{display:block;width:100%;margin:18px 0 0;background:none;border:0;color:var(--mut);text-decoration:underline;text-underline-offset:3px;font-weight:500}
 .cldlg{width:min(440px,calc(100vw - 24px));max-height:calc(100dvh - 32px);overflow:auto;border:0;border-radius:26px;padding:18px;color:var(--ink);background:#fff}.cldlg.haut{min-height:min(560px,80dvh)}.cldlg::backdrop{background:#17171ca6}.cldh{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}.cldh h2{margin:0;font-size:1.15rem}.cldlg>input,.cldlg>.main,.cldlg>button{width:100%}.cldlg>p{margin:10px 0}
-.climg.grand{width:min(56%,210px);margin:0 auto;border-radius:10px}.climg.grand img{border-radius:10px}.cletats{display:grid;grid-template-columns:1fr 1fr;gap:8px}.cletats button{min-height:46px;padding:8px;font-size:.88rem}.cldlg>.clq{font-weight:600;text-align:center}.cletats button:last-child{grid-column:1/-1}.cletats button[aria-pressed=true]{background:#17171c;color:#fff;border-color:#17171c}
+.climg.grand{width:min(56%,210px);margin:0 auto;border-radius:10px}.climg.grand img{border-radius:10px}.cletats{display:grid;grid-template-columns:1fr 1fr;gap:8px}.cletats button{min-height:46px;padding:8px;font-size:.88rem}.cldlg>.clq{font-weight:600;text-align:center}.cletats button[aria-pressed=true]{background:#17171c;color:#fff;border-color:#17171c}
 .clliste{margin-top:10px}.clligne{display:flex;align-items:center;gap:12px;width:100%;padding:8px 4px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;color:var(--ink);text-align:left;font-weight:400}.clligne .climg{width:44px;height:61px;aspect-ratio:auto;flex:none}.clligne>span:nth-child(2){flex:1;min-width:0;font-size:.88rem}.clligne>span:nth-child(2)>*{display:block}.clligne>span>span{color:var(--mut)}.clligne em{font-style:normal;font-weight:700}
 .clform label{display:block;margin-bottom:12px;font-size:.86rem;color:var(--mut)}.clform input,.clform select{width:100%;margin-top:4px}.clform .main{width:100%}
 @media(min-width:760px){.clgrille{grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:18px 14px;padding:18px}.cltete .main{width:auto}.clfiltre{max-width:460px}.claller{width:auto}section.clbloc{scroll-margin-top:78px}}
@@ -322,7 +322,7 @@ async function cmProduct(c){
   if(!ids.length)for(const x of await Promise.all(set.cards.slice(0,3).map(x=>get('en/cards/'+encodeURIComponent(x.id)))))if(x.pricing?.cardmarket)ids.push(x.pricing.cardmarket.idProduct);
   if(!ids.length)return null;
   const r=await fetch('/serie?ids='+ids);if(!r.ok)throw Error('serie');
-  const d=await r.json(),a=atks(own),key=x=>[...new Set(atks(x))].sort().join();
+  const d=await r.json(),a=atks(own);c.cmSerie=d.serie||0;const key=x=>[...new Set(atks(x))].sort().join();
   // Fiche d'origine sans le bon nom ni aucune attaque commune : on préfère ne pas l'utiliser
   const was=d.cartes.find(x=>x.id===c.pricing?.cardmarket?.idProduct),none=was&&a.length&&cmName(was.nom).replace(/lvx$/,'')!==cmName(me.name)&&!cmAtk(was.nom).some(x=>a.includes(x))?{sure:false,data:null}:null;
   let P=d.cartes.filter(x=>cmName(x.nom)===cmName(me.name)),M=full;
@@ -532,7 +532,9 @@ const listed=x=>{const v=card.variants||{},t=Object.keys(card.pricing?.tcgplayer
   return x===baseVariant()||(x==='rev'?v.reverse||t.some(k=>/reverse/i.test(k)):x==='holo'?v.holo||t.some(k=>/^holo|-holo/i.test(k)&&!/reverse/i.test(k)):v.normal)};
 const stampInfo=()=>{const t=$('stamp').value.trim(),k=STAMPS.find(x=>x[0].toLowerCase()===t.toLowerCase());return k?[k[1],k[2]]:t?['"'+t.replace(/"/g,'')+'"',t]:['(stamp,stamped,tampon,tamponnee)','stamp']};
 const isFirst=()=>!$('edbox').hidden&&$('edition').value==='first';
-const cmSearch=()=>'https://www.cardmarket.com/fr/Pokemon/Products/Search?searchString='+encodeURIComponent(card.name);
+// Sans fiche sûre, on cherche dans la bonne série : quelques cartes au lieu de centaines
+const cmFind=(nom,serie)=>'https://www.cardmarket.com/fr/Pokemon/Products/'+(serie?'Singles?idExpansion='+serie+'&searchString=':'Search?searchString=')+encodeURIComponent(nom);
+const cmSearch=()=>cmFind(card.name,card.cmSerie);
 const cmLink=why=>{const id=card.pricing?.cardmarket?.idProduct;return id&&!why&&$('variant').value!=='stamp'?'https://www.cardmarket.com/fr/Pokemon/Products?idProduct='+id+'&language='+(card.lang==='fr'?2:1)+'&minCondition='+CMC[$('cond').value]+($('edbox').hidden?'':'&isFirstEd='+(isFirst()?'Y':'N'))+($('variant').value==='rev'?'&isReverseHolo=Y':''):cmSearch()};
 const shortName=n=>n.replace(/[☆★]/g,' star ').replace(/niv\.?\s?x|lv\.?\s?x/ig,' ').replace(/ (et|&) |[,&\-.()]/g,' ').replace(/\s+/g,' ').trim(),shortNum=n=>n.replace(/^(SVP|MEP) /,'');
 const ebay=q=>'https://www.ebay.fr/sch/i.html?_nkw='+encodeURIComponent(q),SOLD='&LH_Sold=1&LH_Complete=1'+(/iPhone|iPad|Android/.test(navigator.userAgent)||navigator.maxTouchPoints>1?'&ul_yesapp=1':''),CMC={NM:2,EX:3,GD:4,LP:5,PL:6,PO:7};
@@ -540,7 +542,7 @@ const ebay=q=>'https://www.ebay.fr/sch/i.html?_nkw='+encodeURIComponent(q),SOLD=
 function lotLinks(x){
   const nom=shortName(title(x)),num=shortNum(x.num||(under(x).match(/(?:^|, )((?:SVP |MEP )?[A-Z]*\d+[a-z]?(?:\/\d+)?)(?=, (?:FR|EN))/)||[])[1]||''),st=x.variant==='stamp'?(STAMPS.find(k=>k[0]===x.stamp)||[])[2]||x.stamp||'stamp':'';
   return {sold:ebay([nom,num,x.variant==='rev'?'reverse':'',st,x.ed==='first'?'edition 1':'',(x.extra||'').trim()].filter(Boolean).join(' '))+SOLD,
-    cm:x.cm?'https://www.cardmarket.com/fr/Pokemon/Products?idProduct='+x.cm+'&language='+(x.lang==='en'?1:2)+'&minCondition='+(CMC[x.etat]||2)+(x.ed?'&isFirstEd='+(x.ed==='first'?'Y':'N'):'')+(x.variant==='rev'?'&isReverseHolo=Y':''):'https://www.cardmarket.com/fr/Pokemon/Products/Search?searchString='+encodeURIComponent(title(x))};
+    cm:x.cm?'https://www.cardmarket.com/fr/Pokemon/Products?idProduct='+x.cm+'&language='+(x.lang==='en'?1:2)+'&minCondition='+(CMC[x.etat]||2)+(x.ed?'&isFirstEd='+(x.ed==='first'?'Y':'N'):'')+(x.variant==='rev'?'&isReverseHolo=Y':''):cmFind(title(x),x.ce)};
 }
 function links(){
   const va=$('variant').value,kw=va==='rev'?'reverse':va==='holo'&&baseVariant()!=='holo'?'holo':'',st=va==='stamp'?stampInfo():['',''];
@@ -618,7 +620,7 @@ function snap(){
   const parts=[card.set.name,number(),card.lang.toUpperCase(),$('variant').selectedOptions[0].text,$('variant').value==='stamp'?$('stamp').value.trim():'',isFirst()?'édition 1':'',$('extra').value.trim()].filter(Boolean);
   return {id:card.id,lang:card.lang,image:card.image,localId:card.localId,nom:card.name,sous:parts.join(', '),carte:[card.name,...parts].join(', '),etat:$('cond').value,
     variant:$('variant').value,stamp:$('stamp').value,extra:$('extra').value,edition:$('edition').value,
-    num:number(),cm:!cmDoubt()&&$('variant').value!=='stamp'&&card.pricing?.cardmarket?.idProduct||0,ed:$('edbox').hidden?'':$('edition').value,
+    num:number(),cm:!cmDoubt()&&$('variant').value!=='stamp'&&card.pricing?.cardmarket?.idProduct||0,ce:card.cmSerie||0,ed:$('edbox').hidden?'':$('edition').value,
     prix:last?cents(last.mid):0,conf:last?.conf||'',base:last?cents(last.base):0,k:last?.k||1,sur:!!last?.sur,ven:last?.ven?1:0,rep:card.lang==='fr'&&!cmDoubt()&&cmPrices().length&&$('variant').value!=='stamp'&&!isFirst()?cents(quantile(cmPrices(),.5)):0};
 }
 const tags=(x,noEtat)=>{const l=noEtat?[]:[el('span',x.etat,{className:'tag',title:CONDS[x.etat]||''})];
@@ -946,7 +948,7 @@ function autoSnap(c,etat){
   const va=baseVariant(c),raw=cmPrices(c,va),fr=c.lang==='fr',why=c.cmSure?'':suspect(raw,usPrice(c,va),false),cr=c.crew;
   const crew=cr?.eur&&(cr.fr||!fr)?cr:null,haut=!!crew&&fr&&!why&&raw.length>0&&crew.eur>3*quantile(raw,.5),v=va==='normal'||!c.variants?.normal?c.ven:null,e=estimate({cm:fr||why?[]:raw,crew,cond:etat,cfg,haut,ven:v&&!v.panne?prixVentes(v,etat,cfg,ancien(c.set.id)):null});
   const sous=[c.set.name,number(c),c.lang.toUpperCase(),va==='holo'?'Holo':'Normale'].join(', ');
-  return {num:number(c),cm:!why&&c.pricing?.cardmarket?.idProduct||0,ed:ED1SETS.has(c.set.id)&&c.variants?.firstEdition!==false?'unl':'',rep:fr&&!why&&raw.length?cents(quantile(raw,.5)):0,id:c.id,lang:c.lang,image:c.image,localId:c.localId,nom:c.name,sous,carte:c.name+', '+sous,variant:va,prix:e?cents(e.mid):0,conf:e?.conf||'',base:e?cents(e.base):0,k:e?.k||1,sur:!!e?.sur,ven:e?.ven?1:0,lo:e?.lo||0,mid:e?.mid||0,hi:e?.hi||0};
+  return {num:number(c),cm:!why&&c.pricing?.cardmarket?.idProduct||0,ce:c.cmSerie||0,ed:ED1SETS.has(c.set.id)&&c.variants?.firstEdition!==false?'unl':'',rep:fr&&!why&&raw.length?cents(quantile(raw,.5)):0,id:c.id,lang:c.lang,image:c.image,localId:c.localId,nom:c.name,sous,carte:c.name+', '+sous,variant:va,prix:e?cents(e.mid):0,conf:e?.conf||'',base:e?cents(e.base):0,k:e?.k||1,sur:!!e?.sur,ven:e?.ven?1:0,lo:e?.lo||0,mid:e?.mid||0,hi:e?.hi||0};
 }
 async function priceOne(x){
   const c=await loadCard(x.id,x.lang);if(c.crew?.panne)throw Error('cote');
