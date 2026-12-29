@@ -150,6 +150,9 @@ def fiche(i, version, detail, mot=''):
              gradees=[[y.get('grade_label'), y['price'], y.get('nb_sales')] for y in G if y.get('grade') != 'raw' and y.get('price') and (y.get('nb_sales') or 0) > 2][:6])
     try: s = cv(f'cards/{i}/sales', grade='raw', limit=50, **q) if r['nb'] and detail else None
     except Pause: s, r['partiel'] = None, True  # quota des ventes détaillées atteint : le prix, lui, reste valable
+    else:
+        # Des ventes annoncées mais aucun détail reçu : on le dit, et on redemande plus tôt
+        if r['nb'] and detail and not (s or {}).get('sales'): r['partiel'] = True; r['vide'] = 'refus' if s is None else sorted(s)[:12]
     vues = set()
     for y in (s or {}).get('sales') or []:
         t = y.get('listing_title') or ''; c = (plat(t), y['price'])
