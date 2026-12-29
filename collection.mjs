@@ -12,7 +12,7 @@ const net = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, ''
 const chez = (p, id) => (p.cl || PIKA) === id, classeurs = () => [{ id: PIKA, n: cat.nom }, ...col.c], nomDe = id => classeurs().find(c => c.id === id)?.n || cat.nom;
 function sections() {
   const P = col.p.filter(p => chez(p, cl));
-  if (cl === PIKA) { const L = cat.sections.map(s => ({ ...s, c: [...s.c, ...P.filter(p => p.sec === s.id)] })), a = P.filter(p => !cat.sections.some(s => s.id === p.sec)); return a.length ? [...L, { id: 'autres', t: 'Autres cartes', c: a }] : L; }
+  if (cl === PIKA) { const L = cat.sections.map(s => ({ ...s, c: [...s.c, ...P.filter(p => p.sec === s.id)] })), a = P.filter(p => !cat.sections.some(s => s.id === p.sec)), x = (cat.retires || []).filter(c => col.e[c.k]); if (a.length) L.push({ id: 'autres', t: 'Autres cartes', c: a }); if (x.length) L.push({ id: 'retires', t: 'Retirées du catalogue', c: x }); return L; }
   const g = new Map(); for (const p of P) { const t = p.s || 'Autres cartes'; if (!g.has(t)) g.set(t, []); g.get(t).push(p); } return [...g].map(([t, c], i) => ({ id: 's' + i, t, c }));
 }
 const cartes = () => sections().flatMap(s => s.c.map(c => ({ ...c, bloc: s.t })));
@@ -84,6 +84,7 @@ const deuxFois = (t, sur, f) => bt(t, 'clbas', e => { const b = e.currentTarget;
 function visuel(c, grand) {
   const w = el('span', null, { className: 'climg' }), rien = () => w.replaceChildren(el('span', c.n, { className: 'clsans' })); if (!c.img && !c.ref) { rien(); return w; }
   const i = el('img', null, { alt: '', loading: grand ? 'eager' : 'lazy', decoding: 'async', referrerPolicy: 'no-referrer' }); w.append(i);
+  if (c.fx) w.append(el('span', null, { className: 'clfx fx-' + c.fx })); if (c.b) w.append(el('span', c.b, { className: 'cletiq' }));
   if (c.img) { i.onerror = () => { if (grand && i.src !== c.img) i.src = c.img; else rien(); }; i.src = grand ? c.img.replace('/low.webp', '/high.webp') : c.img; } else U.showImg(i, c.ref, !!grand, rien); return w;
 }
 function poche(c) {
@@ -98,8 +99,8 @@ function fenetre(titre, ...x) {
 function maj(c) { const y = scrollY; dessiner(); scrollTo(0, y); [...box.querySelectorAll('.clpoche')].find(b => b.dataset.k === c.k)?.focus({ preventScroll: true }); }
 // Recherche eBay et Cardmarket de la version exacte
 function liens(c) {
-  const v = c.v || '', x = [[/Toys/, 'toys r us'], [/Play!/, 'play pokemon'], [/Jumbo/, 'jumbo'], [/Cosmos/, 'cosmos'], [/Cracked/, 'cracked ice'], [/Water/, 'water web'], [/calendrier/, 'calendrier'], [/Journée/, 'pokemon day'], [/Copain/, 'copain ball'], [/queue de/, 'world collection'], [/Gagnant/, 'winner']].find(([r]) => r.test(v) && !/^Offerte/.test(v));
-  return U.liens({ nom: c.n, sous: '', carte: c.n, num: c.q || c.num || '', lang: c.lang || 'fr', etat: U.CONDS[etat(c)] ? etat(c) : 'NM', cm: cote(c)?.cm || 0, variant: /^Reverse/i.test(v) ? 'rev' : 'normal', ed: v === 'Édition 1' ? 'first' : v === 'Illimitée' ? 'unl' : '', extra: x?.[1] || (c.perso && !c.pv ? v : '') });
+  const v = c.v || '', x = [[/sans holo/, 'logo non holo'], [/^Tampon Détective/, 'stamp'], [/^Code/, v.replace('Code ', '')], [/2020, tampon/, 'académie combat'], [/2022, tampon/, 'académie combat'], [/dos japonais/, 'world collection'], [/dos anglais/, 'world collection'], [/Toys/, 'toys r us'], [/Play!/, 'play pokemon'], [/Jumbo/, 'jumbo'], [/Cosmos/, 'cosmos'], [/Cracked/, 'cracked ice'], [/Water/, 'water web'], [/calendrier/, 'calendrier'], [/Journée/, 'pokemon day'], [/Copain/, 'copain ball'], [/queue de/, 'world collection'], [/Gagnant/, 'winner']].find(([r]) => r.test(v) && !/^Offerte/.test(v));
+  return U.liens({ nom: c.n, sous: '', carte: c.n, num: c.q || c.num || '', lang: c.lang || 'fr', etat: U.CONDS[etat(c)] ? etat(c) : 'NM', cm: cote(c)?.cm || 0, variant: /^Reverse(?! sans)/i.test(v) ? 'rev' : 'normal', ed: v === 'Édition 1' ? 'first' : v === 'Illimitée' ? 'unl' : '', extra: x?.[1] || (c.perso && !c.pv ? v : '') });
 }
 // Toucher une carte manquante l'ajoute tout de suite ; l'état se choisit ensuite.
 function ouvrir(c) { const neuve = !etat(c); if (neuve) { col.e[c.k] = '?'; garder(); maj(c); } fiche(c, neuve); }
@@ -109,9 +110,9 @@ function fiche(c, neuve) {
   const v = visuel(c, true); v.classList.add('grand');
   const pv = el('strong', '', { className: 'clpv' }), note = el('p', '', { className: 'mut' }), L = el('div', null, { className: 'clliens' }), cm = el('a', 'Cardmarket', { target: '_blank', rel: 'noopener' }), eb = el('a', 'eBay : ventes réussies', { target: '_blank', rel: 'noopener' }); L.append(cm, eb);
   const voir = () => { const x = prix(c), q = cote(c), r = q && (c.pv === 2 ? q.rr : q.r), l = liens(c); cm.href = l.cm; eb.href = l.sold; pv.textContent = x ? U.eur(x.p) : attend(c) && !panne ? 'Recherche de la cote…' : 'Sans prix';
-    note.textContent = [x?.t === 'ton prix' ? 'Prix saisi par toi.' : x?.k < 1 ? `Prix calculé : ${U.pct(x.k)} de ${U.eur(x.b)}, la cote Near Mint.` : x?.rep ? '' : x ? 'Cote Near Mint.' : attend(c) && !panne ? '' : 'Pas de cote française fiable pour cette version.', x?.b && q?.h ? 'Elle vient d\'une annonce isolée, bien au-dessus du marché : elle ne compte pas dans le total. Vérifie les ventes réussies, puis saisis ton prix.' : '', r > 0 ? `Repère Cardmarket, toutes langues : ${U.eur(r)}.` : ''].filter(Boolean).join(' '); };
+    note.textContent = [x?.t === 'ton prix' ? 'Prix saisi par toi.' : x?.k < 1 ? `Prix calculé : ${U.pct(x.k)} de ${U.eur(x.b)}, la cote Near Mint.` : x?.rep ? '' : x ? 'Cote Near Mint.' : attend(c) && !panne ? '' : 'Pas de cote française fiable pour cette version.', x?.b && q?.h ? 'Elle vient d\'une annonce isolée, bien au-dessus du marché : elle ne compte pas dans le total. Vérifie les ventes réussies, puis saisis ton prix.' : '', r > 0 ? `Repère Cardmarket, ${c.pv ? 'toutes langues' : 'toutes langues et sans distinguer cette version'} : ${U.eur(r)}.` : ''].filter(Boolean).join(' '); };
   const id = 'clp' + Math.random().toString(36).slice(2, 7), pi = el('input', null, { id, inputMode: 'decimal', placeholder: 'Facultatif', autocomplete: 'off', value: col.m[c.k] > 0 ? String(col.m[c.k]).replace('.', ',') : '' }); pi.onchange = () => { const n = parseFloat(pi.value.replace(/[\s€]/g, '').replace(',', '.')); if (n > 0) col.m[c.k] = U.cents(n); else delete col.m[c.k]; garder(); voir(); chiffrer(); };
-  const X = [v, el('p', [c.s, detail(c)].filter(Boolean).join(', '), { className: 'mut' }), el('p', neuve ? 'Ajoutée. Quel est son état ?' : 'État de ta carte', { className: 'clq' }), g, pv, note, L];
+  const X = [v, el('p', [c.s, detail(c)].filter(Boolean).join(', '), { className: 'mut' }), ...(c.o ? [el('p', c.o, { className: 'mut' })] : []), el('p', neuve ? 'Ajoutée. Quel est son état ?' : 'État de ta carte', { className: 'clq' }), g, pv, note, L];
   const F = c.id && !c.perso && cl === PIKA ? cartes().filter(x => x.id === c.id && !x.perso) : [];
   if (F.length > 1) { const s = el('select', null, { id: id + 'v' }); F.forEach(x => s.append(el('option', [x.v || 'Normale', x.bloc].join(', '), { value: x.k }))); s.value = c.k; s.onchange = () => { const x = F.find(x => x.k === s.value), e = col.e[c.k] || '?'; if (!etat(x) || etat(x) === '?') col.e[x.k] = e; delete col.e[c.k]; garder(); d.close(); maj(x); fiche(x); }; X.push(el('label', 'Version de ta carte', { htmlFor: id + 'v' }), s); }
   X.push(el('label', 'Ton prix en euros', { htmlFor: id }), pi);
