@@ -8,7 +8,7 @@ const sig = s => { let h = 7; for (let i = 0; i < s.length; i++) h = h * 31 + s.
 export function aplat(c) {
   const o = {};
   for (const k in c.e) o['e:' + k] = c.e[k];
-  for (const k in c.m) o['m:' + k] = c.m[k];
+  for (const k in c.m) o['m:' + k] = c.m[k] + '|' + (c.d?.[k] || ''); // le prix et le jour où il a été noté vont ensemble
   for (const x of c.c) o['c:' + x.id] = x.pk || x.h?.length ? JSON.stringify([x.n, x.pk || '', x.h || []]) : x.n;
   for (const x of c.p) o['p:' + x.k] = JSON.stringify(Object.entries(x.img ? { ...x, img: sig(x.img) } : x).filter(([, v]) => v !== undefined && v !== '').sort(([a], [b]) => a < b ? -1 : 1));
   return o;
@@ -25,10 +25,10 @@ export function reunir(base, moi, eux, A = aplat(moi), B = aplat(eux)) {
     if (r === undefined) return moi;
     return base ? moi : eux;
   };
-  const R = { e: {}, m: {}, p: [], c: [] }, U = [...new Set([...Object.keys(B), ...Object.keys(A)])];
+  const R = { e: {}, m: {}, d: {}, p: [], c: [] }, U = [...new Set([...Object.keys(B), ...Object.keys(A)])];
   for (const k of U) {
     const t = k[0], i = k.slice(2), s = pris(k);
-    if (t === 'e' || t === 'm') { if (s[t][i] !== undefined) R[t][i] = s[t][i]; }
+    if (t === 'e' || t === 'm') { if (s[t][i] !== undefined) R[t][i] = s[t][i]; if (t === 'm' && s.d?.[i]) R.d[i] = s.d[i]; }
     else { const x = s[t].find(x => (t === 'p' ? x.k : x.id) === i); if (x) R[t].push(x); }
   }
   // Une carte ajoutée dans un classeur que l'autre appareil vient de supprimer : le classeur revient avec elle
@@ -52,7 +52,7 @@ export function lien(o) {
     if (!r.ok) throw Error(MOTS[r.status === 413 ? 'taille' : j.erreur] || 'La mémoire commune ne répond pas. Nouvel essai automatique.');
     return j;
   }
-  const propre = c => o.nettoyer({ e: c.e, m: c.m, p: c.p, c: c.c });
+  const propre = c => o.nettoyer({ e: c.e, m: c.m, d: c.d, p: c.p, c: c.c });
   async function tour(lecture) {
     for (let n = 0; n < 5; n++) {
       const s = o.lire().s; if (!s?.code) return;
