@@ -1,1 +1,155 @@
-{"maj": "2026-12-28", "alertes": []}
+{
+ "maj": "2026-12-29",
+ "alertes": [
+  {
+   "t": "Copie d'Alakazam ☆ repérée en vente : le texte la trahit",
+   "ids": [
+    "ex14-99"
+   ],
+   "l": [
+    "3 énergies en coût de retraite, au lieu d'une seule",
+    "« dock » au lieu de « deck », et « can'f » au lieu de « can't »",
+    "fond holo à gros ronds blancs",
+    "l'étoile brille quand même : elle ne prouve rien"
+   ],
+   "source": "https://opproxiestcg.com/products/gold-star-pokemon-tcg-premium-quality-proxy-cards-clean-holo",
+   "date": "2026-12-29"
+  },
+  {
+   "t": "Copie de Gobou ☆ repérée en vente : regarde le fond et le bandeau",
+   "ids": [
+    "ex7-107"
+   ],
+   "l": [
+    "fond bleu clair à gros ronds blancs, au lieu d'un fond sombre à fins éclats",
+    "« can'f » au lieu de « can't » dans le bandeau sous l'image",
+    "l'étoile brille quand même : elle ne prouve rien"
+   ],
+   "source": "https://opproxiestcg.com/products/gold-star-pokemon-tcg-premium-quality-proxy-cards-clean-holo",
+   "date": "2026-12-29"
+  },
+  {
+   "t": "Faux boîtiers style PSA très complets : étiquette brillante, réaction aux UV et QR code qui marche",
+   "types": [
+    "gradee"
+   ],
+   "l": [
+    "QR code, reflets et UV ne suffisent plus à prouver l'étiquette",
+    "le vendeur dit que ses boîtiers ne sont pas collés : vérifie que les 4 bords sont bien soudés",
+    "compare centrage et petits défauts avec la photo officielle du numéro"
+   ],
+   "source": "https://opproxiestcg.com/products/ready-to-ship-graded-psa-style-pokemon-slabs",
+   "date": "2026-12-29"
+  },
+  {
+   "t": "Fausses Méga-Rayquaza ex 138/103 signalées",
+   "ids": [
+    "me06-138"
+   ],
+   "l": [
+    "brillance arc-en-ciel trop forte",
+    "surface lisse, sans relief, comme un autocollant",
+    "bord sombre brillant et bleuté au lieu de gris mat",
+    "image floue et trop lumineuse"
+   ],
+   "source": "https://validoe.com/mega-evolution-delta-reign-fake-vs-real-guide/",
+   "date": "2026-12-22"
+  },
+  {
+   "t": "Faux Raikou ex 136/103 signalés",
+   "ids": [
+    "me06-136"
+   ],
+   "l": [
+    "paillettes partout, même sur les bords",
+    "bord argenté arc-en-ciel et brillant au lieu de gris mat",
+    "couleurs délavées",
+    "relief banal, pas celui de la vraie carte"
+   ],
+   "source": "https://validoe.com/mega-evolution-delta-reign-fake-vs-real-guide/",
+   "date": "2026-12-22"
+  },
+  {
+   "t": "Faux Kecleon 117/103 signalés",
+   "ids": [
+    "me06-117"
+   ],
+   "l": [
+    "couleurs fausses et trop vives",
+    "bord brillant et moucheté",
+    "texte de copyright coupé",
+    "bord du bas trop fin et irrégulier"
+   ],
+   "source": "https://validoe.com/mega-evolution-delta-reign-fake-vs-real-guide/",
+   "date": "2026-12-22"
+  },
+  {
+   "t": "Fausses étiquettes PSA vendues en ligne, avec de vrais numéros de certificat",
+   "types": [
+    "gradee"
+   ],
+   "l": [
+    "numéro valide, mais carte ou note différente sur la fiche officielle",
+    "numéro différent entre l'avant et l'arrière de l'étiquette",
+    "pastille argentée qui brille comme la vraie : elle ne prouve rien",
+    "numéro désactivé chez PSA"
+   ],
+   "source": "https://www.dexerto.com/pokemon/pokemon-collectors-fear-fake-psa-slabs-after-aliexpress-sells-custom-labels-and-cases-for-any-card-3427092/",
+   "date": "2026-11-10"
+  },
+  {
+   "t": "Copies de Pokémon ☆ (Gold Star) : l'étoile peut maintenant briller aussi",
+   "ids": [
+    "ex10-113",
+    "ex10-114",
+    "ex10-115",
+    "ex11-111",
+    "ex11-112",
+    "ex11-113",
+    "ex12-90",
+    "ex12-91",
+    "ex12-92",
+    "ex13-102",
+    "ex13-103",
+    "ex13-104",
+    "ex14-100",
+    "ex15-100",
+    "ex15-101",
+    "ex16-100",
+    "ex16-101",
+    "ex16-102",
+    "ex7-108",
+    "ex7-109",
+    "ex8-105",
+    "ex8-106",
+    "ex8-107",
+    "pop5-16",
+    "pop5-17"
+   ],
+   "l": [
+    "étoile brillante : elle ne prouve plus rien",
+    "fond holo à gros ronds blancs, au lieu de fins éclats colorés",
+    "sur les anglaises : « can'f » au lieu de « can't » dans le bandeau sous l'image",
+    "image et fond plus pâles que la vraie carte",
+    "texte plus noir et plus épais"
+   ],
+   "source": "https://opproxiestcg.com/products/gold-star-pokemon-tcg-premium-quality-proxy-cards-clean-holo",
+   "date": "2026-12-29"
+  },
+  {
+   "t": "Faux Dracaufeu Édition 1 collé sur une vraie carte holo",
+   "ids": [
+    "base1-4"
+   ],
+   "l": [
+    "Dracaufeu qui semble posé sur le fond holo",
+    "carte 2 à 3 fois trop épaisse",
+    "surface très brillante hors pochette",
+    "impression de mauvaise qualité",
+    "dos mal imité"
+   ],
+   "source": "https://www.cgcgrading.com/news/articles/fake-pokemon-charizard-2Fm6gM1vmujW04XDRidcs0/",
+   "date": "2021-02-12"
+  }
+ ]
+}
