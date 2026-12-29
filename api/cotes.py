@@ -60,7 +60,7 @@ def serie(ids):
     exps = [d['serie'][i] for i in ids if i in d['serie']]
     if not exps: return {'date': d['date'], 'cartes': []}
     e = max(set(exps), key=exps.count)
-    return {'date': d['date'], 'cartes': [{'id': c[0], 'nom': c[2], 'prix': dict(zip(CHAMPS, c[3] or []))} for c in d['cartes'] if c[1] == e]}
+    return {'date': d['date'], 'serie': e, 'cartes': [{'id': c[0], 'nom': c[2], 'prix': dict(zip(CHAMPS, c[3] or []))} for c in d['cartes'] if c[1] == e]}
 
 # --- Ventes réussies : CollectValue, cartes françaises. La clé reste ici, sur le serveur. ---
 CV = 'https://collectvalue.fr/api/v1/public/'
@@ -96,7 +96,7 @@ def numero(n):
     # Galeries (TG16, RC24…) : le total n'est pas écrit partout de la même façon
     a = f(re.sub(r'^(SVP|MEP)', '', a)); return a, '' if re.match('[A-Z]', a) else f(b)
 
-def ventes(nom, num, ext, sid, detail, version):
+def ventes(nom, num, ext, sid, detail, version, mot=''):
     d = cv('search', q=(nom + ' ' + num.split('/')[0]).strip(), game='pokemon', item_type='card')
     L = (d or {}).get('results') or []
     a, b = numero(num); n, e = plat(nom), plat(ext); sid = re.sub('(tg|gg)$', '', plat(sid))
@@ -111,7 +111,7 @@ def ventes(nom, num, ext, sid, detail, version):
     if len({x['item_id'] for x in T}) != 1: return {'trouve': False, 'proches': vus}
     x = T[0]
     r = {'trouve': True, 'id': x['item_id'], 'nom': x['name'], 'serie': x.get('set_name'), 'page': x.get('url'), 'version': x.get('variant'), 'prix': x.get('raw_price'), 'nb': x.get('nb_sales') or 0}
-    return {**r, **fiche(x['item_id'], version, detail)} if detail or version else r
+    return {**r, **fiche(x['item_id'], version, detail, mot)} if detail or version else r
 
 # L'état se lit dans le titre de l'annonce, du plus abîmé au plus beau. « EX » seul est souvent le nom d'une série.
 ETATS = [('', r'\b(psa|pca|ccc|cgc|bgs|pcg|gradee?|proxy|custom|fausse|replica|jumbo|lot|japonaise?|jap|japan|anglaise?|english|eng|allemande?|italienne?|coreenne?)\b'),
@@ -128,7 +128,12 @@ def etat(titre):
     t = re.sub('[^a-z0-9]+', ' ', ''.join(c for c in t if not unicodedata.combining(c)))
     return next((e for e, m in ETATS if re.search(m, t)), None)
 
-def fiche(i, version, detail):
+# Versions que CollectValue ne sépare pas : on les reconnaît au titre de la vente
+MOTS = {'winner': r'\b(winner|gagnant|vainqueur)\b', 'toys': r'\btoys', '20ans': r'\b20 ?(ans|e|eme|th)\b', 'adc': r'\bacademie\b', 'jumbo': r'\b(jumbo|geante?|xxl|oversize)\b'}
+def dit(mot, titre): return bool(re.search(MOTS[mot], ' '.join(re.findall('[a-z0-9]+', simple(titre)))))
+def simple(t): return ''.join(c for c in unicodedata.normalize('NFD', t.lower()) if not unicodedata.combining(c))
+
+def fiche(i, version, detail, mot=''):
     r, q = {'trouve': True, 'id': i, 'prix': None, 'nb': 0, 'dernieres': [], 'gradees': []}, {}
     f = cv(f'cards/{i}')
     if not f: return {'trouve': False}
@@ -149,7 +154,13 @@ def fiche(i, version, detail):
     for y in (s or {}).get('sales') or []:
         t = y.get('listing_title') or ''; c = (plat(t), y['price'])
         if c in vues: continue  # même annonce remise en vente : une seule fois
-        vues.add(c); r['dernieres'].append([y['price'], y['sale_date'], t, y.get('listing_url'), y.get('source'), etat(t)])
+        vues.add(c)
+        # Une version à part ne se mélange pas à la carte normale, et l'inverse non plus
+        if mot and not (dit(mot, t) and not (mot == '20ans' and dit('toys', t))) or not mot and not version and any(dit(z, t) for z in ('winner', 'toys', 'adc')): continue
+        r['dernieres'].append([y['price'], y['sale_date'], t, y.get('listing_url'), y.get('source'), etat(re.sub('(?i)jumbo', '', t) if mot == 'jumbo' else t)])
+    if mot:
+        P = sorted(y[0] for y in r['dernieres'] if y[5] != ''); n = len(P)
+        r.update(prix=round((P[(n - 1) // 2] + P[n // 2]) / 2, 2) if n else None, nb=n, gradees=[], bas=None, haut=None)
     return r
 
 def tout(nom):
@@ -162,6 +173,7 @@ def tout(nom):
 class handler(BaseHTTPRequestHandler):
     def do_GET(self):
         q = parse_qs(urlparse(self.path).query)
+        m = q.get('mots', [''])[0]; m = m if m in MOTS else ''
         try:
             if 'ids' in q:
                 r, garde = serie([int(x) for x in q['ids'][0].split(',')[:400]]), 21600
@@ -170,10 +182,10 @@ class handler(BaseHTTPRequestHandler):
             elif q.get('tout') == ['Pikachu']:
                 r, garde = tout('Pikachu'), 82800
             elif 'id' in q:
-                r, garde = fiche(int(q['id'][0][:9]), q.get('version', [''])[0][:40], 'detail' in q), 82800
+                r, garde = fiche(int(q['id'][0][:9]), q.get('version', [''])[0][:40], 'detail' in q, m), 82800
             elif 'carte' in q and 'num' in q:
                 v = {k: q.get(k, [''])[0][:80] for k in ('carte', 'num', 'ext', 'sid', 'detail', 'version')}
-                r, garde = ventes(v['carte'], v['num'], v['ext'], v['sid'], bool(v['detail']), v['version']), 82800
+                r, garde = ventes(v['carte'], v['num'], v['ext'], v['sid'], bool(v['detail']), v['version'], m), 82800
             else:
                 return self.repondre(400, {'erreur': 'demande incomplète'}, 0)
         except Pause as e:
