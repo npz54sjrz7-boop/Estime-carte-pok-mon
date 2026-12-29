@@ -24,19 +24,55 @@ const detail = c => [c.num && 'n° ' + c.num, c.v].filter(Boolean).join(', ');
 const cle = c => (c.lang && c.lang !== 'fr' ? c.lang + '/' : '') + c.id, cote = c => c.id ? cotes[cle(c)] : null, aCoter = c => !!(c.id && c.pv);
 function prix(c) {
   const m = col.m[c.k], e = etat(c), q = cote(c), v = c.pc; if (m > 0) return { p: m, t: 'ton prix' };
+  // D'abord les ventes réussies. Peu nombreuses, elles passent après une cote Near Mint fiable.
+  const w = vente(c); const s = w && U.prixVentes({ prix: w.p, nb: w.n, vieux: w.x, dernieres: w.l, gradees: w.g }, U.CONDS[e] ? e : 'NM', c.id);
+  if (s && (s.sur || !(c.pv === 1 && q?.b > 0 && !q.h) || q.b > 2 * s.base)) return { p: U.cents(s.mid), k: s.k, b: s.base, ven: s, t: s.reel ? 'ventes' : s.sur ? 'd\'après ventes' : 'ventes, à affiner' };
   // Prix relevé en boutique : seulement sans cote française. Il baisse si ta carte est en moins bon état, il ne monte jamais.
   if (v && !(c.pv === 1 && q?.b > 0)) { const k = !e || e === '?' ? 1 : Math.min(1, U.coef(e) / U.coef(v.e)); return { p: U.cents(v.p * k), k, b: v.p, h: v.x, bou: 1, t: v.x ? 'à vérifier' : 'boutique' }; }
   if (!q || !c.pv) return null;
   if (c.pv === 1 && q.b > 0) { const k = !e || e === '?' || e === 'NM' ? 1 : U.coef(e); return { p: U.cents(q.b * k), k, b: q.b, h: q.h, t: q.h ? 'à vérifier' : k < 1 ? U.pct(k) : '' }; }
   const r = c.pv === 2 ? q.rr : q.r; return col.r && r > 0 ? { p: r, t: 'repère', rep: 1 } : null;
 }
-const attend = c => aCoter(c) && !c.pc && !cote(c) && !(col.m[c.k] > 0);
+// --- Ventes réussies (CollectValue) : tout le classeur Pikachu d'un coup, le reste carte par carte, relu chaque jour ---
+let ven = null, venFile = false, venStop = false;
+const JOUR = 82800000, lireVen = () => { try { const v = JSON.parse(localStorage.getItem('pk-ventes')); return v?.c ? v : null; } catch { return null; } };
+const garderVen = () => { try { localStorage.setItem('pk-ventes', JSON.stringify(ven)); } catch {} };
+const numV = t => { const f = x => (x || '').replace(/(^|\D)0+(?=\d)/g, '$1'), [a, b] = String(t || '').toUpperCase().replace(/\s/g, '').split('/'), n = f(a.replace(/^(SVP|MEP)/, '')); return [n, /^[A-Z]/.test(n) ? '' : f(b)]; }, colle = t => net(t).replace(/ /g, '');
+// Nom de la version chez CollectValue : '' pour la version de base, null si elle n'y est pas séparée
+const versionV = c => c.pv === 1 ? '' : /^Reverse$/.test(c.v || '') ? 'reverse' : c.v === 'Édition 1' ? '1st-edition' : null;
+function ligneV(c) {
+  if (!ven?.t || !c.id || !/pikachu/i.test(c.n)) return null; const sid = colle(c.id.slice(0, c.id.lastIndexOf('-'))).replace(/(tg|gg)$/, ''), [a, b] = numV(c.q || c.num), n = colle(c.n);
+  const L = ven.t.filter(x => { const [d, e] = numV(x[2]); return d === a && (!b || !e || b === e) && colle(x[3]).endsWith(sid); }); if (L.length < 2) return L[0] || null; const P = L.filter(x => colle(x[1]) === n); return P.length === 1 ? P[0] : null;
+}
+const cleV = c => cle(c) + '|' + versionV(c), frV = c => c.id && (c.lang || 'fr') === 'fr' && versionV(c) !== null;
+function vente(c) {
+  if (!ven || !frV(c)) return null; const y = ven.c[cleV(c)]; if (y && Date.now() - y.d < 10 * JOUR) return y;
+  if (!versionV(c)) { const x = ligneV(c); if (x) return { i: x[0], p: x[4], n: x[5], u: x[6] }; } return null;
+}
+// Le détail par état ne se demande que s'il change vraiment le prix : tes cartes et celles qui valent plus de 15 €
+const aLire = c => { if (!frV(c)) return 0; const y = ven.c[cleV(c)], g = etat(c), l = ligneV(c), v = versionV(c); if (y && Date.now() - y.d < (g ? JOUR : 7 * JOUR)) return 0; const base = l ? l[4] : 0; if (v) return l && (g || base >= 15 || !y) ? g ? 2 : 1 : c.perso && !l ? 2 : 0; return l ? base >= 15 || g && base >= 5 ? g ? 3 : 1 : 0 : c.perso ? 2 : 0; };
+async function pomperVentes() {
+  if (venFile || venStop) return; venFile = true;
+  try {
+    ven ??= lireVen() || { c: {}, d: 0 };
+    if (Date.now() - ven.d > JOUR) { const r = await U.ventes({ tout: 'Pikachu' }); if (r.cartes?.length) { ven.t = r.cartes; ven.d = Date.now(); garderVen(); chiffrer(); } }
+    for (;;) {
+      if (!visible()) break;
+      const c = cartes().map(c => [aLire(c), c]).filter(x => x[0]).sort((a, b) => b[0] - a[0])[0]?.[1]; if (!c) break;
+      const v = versionV(c), l = ligneV(c), r = await U.ventes(l ? { id: l[0], detail: 1, ...(v ? { version: v } : {}) } : { carte: c.n, num: c.q || c.num || '', ext: c.s || '', sid: c.id.slice(0, c.id.lastIndexOf('-')), detail: 1, ...(v ? { version: v } : {}) });
+      ven.c[cleV(c)] = r.trouve ? { i: r.id, p: r.prix || 0, n: r.nb || 0, u: r.page || '', x: r.vieux ? 1 : 0, l: (r.dernieres || []).map(y => [y[0], y[1], '', '', '', y[5]]), g: r.gradees || [], d: Date.now() } : { p: 0, n: 0, d: Date.now() }; garderVen(); chiffrer();
+      await new Promise(f => setTimeout(f, 3500));
+    }
+  } catch { venStop = true; setTimeout(() => { venStop = false; if (visible()) pomperVentes(); }, 90000); }
+  venFile = false;
+}
+const attend = c => aCoter(c) && !(vente(c)?.p > 0) && !c.pc && !cote(c) && !(col.m[c.k] > 0);
 function ecrirePrix(c, s) { const x = prix(c); s.className = 'clprix' + (x ? '' : ' sans'); s.textContent = x ? U.eur(x.p) + (x.t ? ` (${x.t})` : '') : attend(c) && !panne ? '…' : 'Sans prix'; }
 function chiffrer() {
   if (!tete) return; const T = cartes(), S = { a: [0, 0], m: [0, 0] }; let att = 0, rep = 0, dou = 0;
   for (const c of T) { const x = prix(c), g = etat(c) ? S.a : S.m; if (x?.h) dou++; else if (x) g[0] += x.p; else g[1]++; if (attend(c)) att++; if (x?.rep) rep++; const s = chiffres.get(c.k); if (s) ecrirePrix(c, s); }
   tete.a.textContent = U.eur(U.cents(S.a[0])); tete.an.textContent = S.a[1] ? `${S.a[1]} sans prix` : ''; tete.m.textContent = U.eur(U.cents(S.m[0])); tete.mn.textContent = S.m[1] ? `${S.m[1]} sans prix` : '';
-  tete.i.textContent = att ? panne ? 'Les cotes ne répondent pas pour le moment. Rouvre l\'onglet plus tard.' : `Recherche des cotes : encore ${pl(att, 'carte')}.` : col.r ? `${pl(rep, 'carte')} au repère Cardmarket, toutes langues et tous états.` : 'Cotes françaises Near Mint, ajustées selon l\'état. Les manquantes comptent en Near Mint.';
+  tete.i.textContent = att ? panne ? 'Les cotes ne répondent pas pour le moment. Rouvre l\'onglet plus tard.' : `Recherche des cotes : encore ${pl(att, 'carte')}.` : col.r ? `${pl(rep, 'carte')} au repère Cardmarket, toutes langues et tous états.` : 'Prix des ventes réussies en priorité, sinon cote Near Mint ou prix boutique, ajustés selon l\'état.';
   if (dou && !att) tete.i.textContent += ` ${dou} prix à vérifier, hors total.`;
 }
 // Les cotes de toutes les cartes se relisent une fois par jour, quand le classeur est à l'écran, celles que tu as d'abord
@@ -52,7 +88,7 @@ function pomper() {
       .finally(() => { actifs--; setTimeout(() => enCours.delete(k), cotes[k] ? 0 : 6000); minuteur ||= setTimeout(() => { minuteur = 0; garderCotes(); chiffrer(); }, 500); pomper(); });
   }
 }
-document.addEventListener('visibilitychange', () => { if (visible()) pomper(); });
+document.addEventListener('visibilitychange', () => { if (visible()) { pomper(); pomperVentes(); } });
 
 async function charger(f, bon) {
   for (const u of location.port === '8795' ? [EN_LIGNE + '/' + f, '/' + f] : ['/' + f]) try { const r = await fetch(u, { cache: 'no-cache', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(8000) }), j = r.ok && await r.json(); if (bon(j)) return j; } catch {}
@@ -86,7 +122,7 @@ function dessiner() {
   if (!S.length) P.push(el('p', !T.length ? 'Ce classeur est vide. Scanne des cartes, puis coche « Ajouter à la collection » à la fin.' : tri === 'mieux' ? 'Aucune carte à améliorer. Ici s\'affichent celles que tu as en dessous de Near Mint.' : 'Ton classeur est complet.', { className: 'clvide' }));
   P.push(bt('Transférer vers un autre appareil', 'clbas', transferer));
   if (cl !== PIKA) P.push(deuxFois('Supprimer ce classeur', 'Confirmer : supprimer ce classeur et ses cartes', () => { for (const p of col.p.filter(p => chez(p, cl))) { delete col.e[p.k]; delete col.m[p.k]; } col.p = col.p.filter(p => !chez(p, cl)); col.c = col.c.filter(c => c.id !== cl); cl = PIKA; garder(); dessiner(); scrollTo(0, 0); }));
-  box.replaceChildren(...P); chiffrer(); pomper();
+  ven ??= lireVen(); box.replaceChildren(...P); chiffrer(); pomper(); pomperVentes();
 }
 const deuxFois = (t, sur, f) => bt(t, 'clbas', e => { const b = e.currentTarget; if (b.dataset.sur) return f(); b.dataset.sur = 1; b.textContent = sur; });
 function visuel(c, grand) {
@@ -118,12 +154,15 @@ function fiche(c, neuve) {
   const v = visuel(c, true); v.classList.add('grand');
   const pv = el('strong', '', { className: 'clpv' }), note = el('p', '', { className: 'mut' }), L = el('div', null, { className: 'clliens' }), cm = el('a', 'Cardmarket', { target: '_blank', rel: 'noopener' }), eb = el('a', 'eBay : ventes réussies', { target: '_blank', rel: 'noopener' }); L.append(cm, eb);
   const voir = () => { const x = prix(c), q = cote(c), r = q && (c.pv === 2 ? q.rr : q.r), l = liens(c); cm.href = l.cm; eb.href = l.sold; pv.textContent = x ? U.eur(x.p) : attend(c) && !panne ? 'Recherche de la cote…' : 'Sans prix';
-    note.textContent = [x?.t === 'ton prix' ? 'Prix saisi par toi.' : x?.bou ? `${c.pc.n > 1 ? `Prix du milieu de ${c.pc.n} boutiques` : 'Prix demandé par une seule boutique'}, en ${U.CONDS[c.pc.e]}. Ce n'est pas un prix de vente constaté.${x.k < 1 ? ` Ici, ${U.pct(x.k)} de ${U.eur(x.b)} pour ton état.` : ''}${x.h ? ' Les boutiques ne sont pas d\'accord : il ne compte pas dans le total.' : ''}` : x?.k < 1 ? `Prix calculé : ${U.pct(x.k)} de ${U.eur(x.b)}, la cote Near Mint.` : x?.rep ? '' : x ? 'Cote Near Mint.' : attend(c) && !panne ? '' : 'Pas de cote française fiable pour cette version.', !x?.bou && x?.b && q?.h ? 'Elle vient d\'une annonce isolée, bien au-dessus du marché : elle ne compte pas dans le total. Vérifie les ventes réussies, puis saisis ton prix.' : '', r > 0 ? `Repère Cardmarket, ${c.pv ? 'toutes langues' : 'toutes langues et sans distinguer cette version'} : ${U.eur(r)}.` : ''].filter(Boolean).join(' '); };
+    note.textContent = [x?.t === 'ton prix' ? 'Prix saisi par toi.' : x?.ven ? `${x.ven.reel ? 'Prix constaté : ' : 'Prix calculé : '}${x.ven.why}.${x.k < 1 ? ` Ici, ${U.pct(x.k)} de ${U.eur(U.cents(x.b))}, le prix Near Mint.` : ''}${x.ven.sur ? '' : ' À prendre avec prudence.'}` : x?.bou ? `${c.pc.n > 1 ? `Prix du milieu de ${c.pc.n} boutiques` : 'Prix demandé par une seule boutique'}, en ${U.CONDS[c.pc.e]}. Ce n'est pas un prix de vente constaté.${x.k < 1 ? ` Ici, ${U.pct(x.k)} de ${U.eur(x.b)} pour ton état.` : ''}${x.h ? ' Les boutiques ne sont pas d\'accord : il ne compte pas dans le total.' : ''}` : x?.k < 1 ? `Prix calculé : ${U.pct(x.k)} de ${U.eur(x.b)}, la cote Near Mint.` : x?.rep ? '' : x ? 'Cote Near Mint.' : attend(c) && !panne ? '' : 'Pas de cote française fiable pour cette version.', !x?.bou && !x?.ven && x?.b && q?.h ? 'Elle vient d\'une annonce isolée, bien au-dessus du marché : elle ne compte pas dans le total. Vérifie les ventes réussies, puis saisis ton prix.' : '', r > 0 ? `Repère Cardmarket, ${c.pv ? 'toutes langues' : 'toutes langues et sans distinguer cette version'} : ${U.eur(r)}.` : ''].filter(Boolean).join(' '); };
   const id = 'clp' + Math.random().toString(36).slice(2, 7), pi = el('input', null, { id, inputMode: 'decimal', placeholder: 'Facultatif', autocomplete: 'off', value: col.m[c.k] > 0 ? String(col.m[c.k]).replace('.', ',') : '' }); pi.onchange = () => { const n = parseFloat(pi.value.replace(/[\s€]/g, '').replace(',', '.')); if (n > 0) col.m[c.k] = U.cents(n); else delete col.m[c.k]; garder(); voir(); chiffrer(); };
   const B = el('details', null, { className: 'clbou' }), BL = c.pc?.l || [], lien = u => /^https:\/\//.test(u) ? u : '#';
   if (BL.length) { const u = el('ul'); for (const [n, p, s, j, a, st] of BL) { const li = el('li'); li.append(el('a', n, { href: lien(a), target: '_blank', rel: 'noopener noreferrer' }), ` : ${U.eur(p)}, ${U.CONDS[s] || 'état non précisé'}, ${st ? 'en stock' : 'épuisée'}`); u.append(li); }
     B.append(el('summary', `${pl(BL.length, 'annonce')} en boutique, dès ${U.eur(Math.min(...BL.map(o => o[1])))}`), u, el('p', `Prix demandés, relevés le ${BL.map(o => o[3]).sort().at(-1).split('-').reverse().join('/')}.`, { className: 'mut' })); }
-  const X = [v, el('p', [c.s, detail(c)].filter(Boolean).join(', '), { className: 'mut' }), ...(c.o ? [el('p', c.o, { className: 'mut' })] : []), el('p', neuve ? 'Ajoutée. Quel est son état ?' : 'État de ta carte', { className: 'clq' }), g, pv, note, ...(c.pc ? [B] : []), L];
+  // Les dernières ventes ne se chargent que si tu les ouvres
+  const w = vente(c), V = el('details', null, { className: 'clbou' }); if (w?.i) { const z = el('div'); V.append(el('summary', 'Dernières ventes réussies'), z); V.ontoggle = () => { if (!V.open || z.childElementCount) return; z.append(el('p', 'Chargement…', { className: 'mut' }));
+    U.ventes({ id: w.i, detail: 1, ...(versionV(c) ? { version: versionV(c) } : {}) }).then(r => z.replaceChildren(...U.venVue(r)), () => { z.replaceChildren(); V.open = false; V.firstChild.textContent = 'Dernières ventes : réessaie dans un moment'; }); }; }
+  const X = [v, el('p', [c.s, detail(c)].filter(Boolean).join(', '), { className: 'mut' }), ...(c.o ? [el('p', c.o, { className: 'mut' })] : []), el('p', neuve ? 'Ajoutée. Quel est son état ?' : 'État de ta carte', { className: 'clq' }), g, pv, note, ...(w?.i ? [V] : []), ...(c.pc ? [B] : []), L];
   const F = c.id && !c.perso && cl === PIKA ? cartes().filter(x => x.id === c.id && !x.perso) : [];
   if (F.length > 1) { const s = el('select', null, { id: id + 'v' }); F.forEach(x => s.append(el('option', [x.v || 'Normale', x.bloc].join(', '), { value: x.k }))); s.value = c.k; s.onchange = () => { const x = F.find(x => x.k === s.value), e = col.e[c.k] || '?'; if (!etat(x) || etat(x) === '?') col.e[x.k] = e; delete col.e[c.k]; garder(); d.close(); maj(x); fiche(x); }; X.push(el('label', 'Version de ta carte', { htmlFor: id + 'v' }), s); }
   X.push(el('label', 'Ton prix en euros', { htmlFor: id }), pi);
