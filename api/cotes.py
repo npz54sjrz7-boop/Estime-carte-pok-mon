@@ -152,6 +152,8 @@ def fiche(i, version, detail, mot=''):
     G = f.get('grades') or []; g = next((g for g in G if g.get('grade') == 'raw'), {})
     r.update(prix=g.get('price'), bas=g.get('price_min'), haut=g.get('price_max'), nb=g.get('nb_sales') or 0, jours=g.get('window_days'), base=g.get('sample_size'), vieux=bool(g.get('is_stale')), dernier=g.get('last_sale_date'),
              gradees=[[y.get('grade_label'), y['price'], y.get('nb_sales')] for y in G if y.get('grade') != 'raw' and y.get('price') and (y.get('nb_sales') or 0) > 2][:6])
+    # Toutes les notes, pour la rubrique des cartes gradées : note, prix, nombre de ventes, dernière vente
+    r['notes'] = [[y.get('grade_label'), y['price'], y.get('nb_sales') or 0, y.get('last_sale_date')] for y in G if y.get('grade') != 'raw' and y.get('grade_label') and y.get('price')][:60]
     try:
         s = None
         # Demande complète d'abord, puis plus simple si le service la refuse
@@ -193,6 +195,9 @@ class handler(BaseHTTPRequestHandler):
                 r, garde = serie([int(x) for x in q['ids'][0].split(',')[:400]]), 21600
             elif 'nom' in q and 'numero' in q:
                 r, garde = cote(q['nom'][0], q['numero'][0]), 3600
+            elif 'scelle' in q:
+                L = cv('search', q=q['scelle'][0][:80], game='pokemon', item_type='sealed')
+                r, garde = {'refus': motif.get('r')} if L is None else {'n': len(L.get('results') or []), 'r': (L.get('results') or [])[:5]}, 0
             elif 'tout' in q:
                 nom = q['tout'][0][:30].strip()
                 if not re.fullmatch(r"[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ' .-]{2,}", nom): raise ValueError
