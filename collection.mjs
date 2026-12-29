@@ -1,5 +1,5 @@
 import { lien, codeNet, codeVu } from './memoire.mjs';
-import { prefait, chercherNoms, cleDe, IDEES } from './classeurs.mjs';
+import { prefait, chercher, cleDe } from './classeurs.mjs';
 // Classeurs numériques : les cartes à trouver en gris, celles que tu as en couleur avec leur état et leur prix.
 const EN_LIGNE = 'https://estime-carte-pok-mon.vercel.app', PIKA = 'pikachu', NEUF = 'nouveau';
 let U, box, cat, tri = 'tout', msg = '', cl = PIKA, mode = null, col, cotes, chiffres = new Map(), tete = null;
@@ -15,7 +15,7 @@ const chez = (p, id) => (p.cl || PIKA) === id, classeurs = () => [{ id: PIKA, n:
 // Classeurs préfaits (pk : noms des Pokémon, h : cartes retirées) : leurs cartes viennent du catalogue, pas de la collection
 const pre = new Map(), leClasseur = () => col.c.find(c => c.id === cl);
 async function chargerPre(id = cl) { const c = col.c.find(c => c.id === id); if (!c?.pk || pre.get(id)?.pk === c.pk && pre.get(id).s) return; try { pre.set(id, { pk: c.pk, s: await prefait(U, id, c.pk) }); } catch { pre.set(id, { pk: c.pk, panne: 1 }); } }
-const cartesPre = id => { const c = col.c.find(c => c.id === id), z = pre.get(id); return c?.pk && z?.pk === c.pk && z.s ? z.s.map(s => ({ ...s, c: s.c.filter(x => !c.h?.includes(x.id)) })) : []; };
+const cartesPre = id => { const c = col.c.find(c => c.id === id), z = pre.get(id); return c?.pk && z?.pk === c.pk && z.s ? z.s.map(s => ({ ...s, c: s.c.filter(x => !c.h?.includes(x.h || x.id)) })) : []; };
 function sections() {
   const P = col.p.filter(p => chez(p, cl)), Z = cartesPre(cl); if (Z.length) return P.length ? [...Z, { id: 'plus', t: 'Cartes ajoutées', c: P }] : Z;
   if (cl === PIKA) { const L = cat.sections.map(s => ({ ...s, c: [...s.c, ...P.filter(p => p.sec === s.id)] })), a = P.filter(p => !cat.sections.some(s => s.id === p.sec)), x = (cat.retires || []).filter(c => col.e[c.k]); if (a.length) L.push({ id: 'autres', t: 'Autres cartes', c: a }); if (x.length) L.push({ id: 'retires', t: 'Retirées du catalogue', c: x }); return L; }
@@ -59,7 +59,7 @@ function vente(c) {
   if (!versionV(c) && !c.mo) { const x = ligneV(c); if (x) return { i: x[0], p: x[4], n: x[5], u: x[6] }; } return null;
 }
 // Le détail par état ne se demande que s'il change vraiment le prix : tes cartes et celles qui valent plus de 15 €
-const aLire = c => { if (!frV(c)) return 0; const y = ven.c[cleV(c)], g = etat(c), l = ligneV(c), v = versionV(c) || c.mo; if (y && Date.now() - y.d < (g ? JOUR : 7 * JOUR)) return 0; const base = l ? l[4] : 0; if (v) return l && (g || base >= 15 || !y) ? g ? 2 : 1.5 : c.perso && !l ? 2 : 0; return l ? base >= 15 || g && base >= 5 ? g ? 3 : 1 : 0 : c.perso ? 2 : 0; };
+const aLire = c => { if (!frV(c)) return 0; const y = ven.c[cleV(c)], g = etat(c), l = ligneV(c), v = versionV(c) || c.mo; if (c.mst && !l) return g && cote(c)?.b >= 5 && !(y && Date.now() - y.d < 9 * JOUR) ? 2 : 0; if (y && Date.now() - y.d < (g ? JOUR : 7 * JOUR)) return 0; const base = l ? l[4] : 0; if (v) return l && (g || base >= 15 || !y) ? g ? 2 : 1.5 : c.perso && !l ? 2 : 0; return l ? base >= 15 || g && base >= 5 ? g ? 3 : 1 : 0 : c.perso ? 2 : 0; };
 async function lireVente(c) {
   const l = ligneV(c), r = await U.ventes(l ? { id: l[0], detail: 1, ...specV(c) } : { carte: c.n, num: c.q || c.num || '', ext: c.s || '', sid: c.id.slice(0, c.id.lastIndexOf('-')), detail: 1, ...specV(c) });
   ven.c[cleV(c)] = r.trouve ? { i: r.id, p: r.prix || 0, n: r.nb || 0, u: r.page || '', x: r.vieux ? 1 : 0, l: (r.dernieres || []).map(y => [y[0], y[1], '', '', '', y[5]]), g: r.gradees || [], d: Date.now() } : { p: 0, n: 0, d: Date.now() }; garderVen(); chiffrer();
@@ -71,7 +71,7 @@ async function pomperVentes() {
   try {
     ven ??= lireVen() || { c: {}, d: 0 };
     if (Date.now() - ven.d > JOUR) { const r = await U.ventes({ tout: 'Pikachu' }); if (r.cartes?.length) { ven.t = r.cartes; ven.d = Date.now(); garderVen(); chiffrer(); } }
-    for (const n of (leClasseur()?.pk || '').split(', ').filter(Boolean).slice(0, 9)) if (!(ven.T?.[n]?.d > Date.now() - JOUR)) { const r = await U.ventes({ tout: n }); (ven.T ??= {})[n] = { d: Date.now(), t: (r.cartes || []).filter(x => net(x[1]).includes(net(n))) }; garderVen(); chiffrer(); }
+    for (const n of (leClasseur()?.pk || '').split(', ').filter(n => n && !n.startsWith('set:')).slice(0, 9)) if (!(ven.T?.[n]?.d > Date.now() - JOUR)) { const r = await U.ventes({ tout: n }); (ven.T ??= {})[n] = { d: Date.now(), t: (r.cartes || []).filter(x => net(x[1]).includes(net(n))) }; garderVen(); chiffrer(); }
     for (;;) {
       if (!visible()) break;
       const c = cartes().map(c => [aLire(c), c]).filter(x => x[0]).sort((a, b) => b[0] - a[0])[0]?.[1]; if (!c) break;
@@ -87,8 +87,8 @@ function chiffrer() {
   if (!tete) return; const T = cartes(), S = { a: [0, 0], m: [0, 0] }; let att = 0, rep = 0, dou = 0;
   for (const c of T) { const x = prix(c), g = etat(c) ? S.a : S.m; if (x?.h) dou++; else if (x) g[0] += x.p; else g[1]++; if (attend(c)) att++; if (x?.rep) rep++; const s = chiffres.get(c.k); if (s) ecrirePrix(c, s); }
   tete.a.textContent = U.eur(U.cents(S.a[0])); tete.an.textContent = S.a[1] ? `${S.a[1]} sans prix` : ''; tete.m.textContent = U.eur(U.cents(S.m[0])); tete.mn.textContent = S.m[1] ? `${S.m[1]} sans prix` : '';
-  tete.i.textContent = att ? panne ? 'Les cotes ne répondent pas pour le moment. Rouvre l\'onglet plus tard.' : `Recherche des cotes : encore ${pl(att, 'carte')}.` : col.r ? `${pl(rep, 'carte')} au repère Cardmarket, toutes langues et tous états.` : 'Prix des ventes réussies en priorité, sinon cote Near Mint ou prix boutique, ajustés selon l\'état.';
-  if (dou && !att) tete.i.textContent += ` ${dou} prix à vérifier, hors total.`;
+  tete.i.textContent = att ? panne ? 'Les cotes ne répondent pas pour le moment. Rouvre l\'onglet plus tard.' : `Recherche des cotes : encore ${pl(att, 'carte')}.` : col.r ? `${pl(rep, 'carte')} au repère Cardmarket, toutes langues et tous états.` : '';
+  tete.i.hidden = !tete.i.textContent; if (dou && !att) { tete.i.textContent += ` ${dou} prix à vérifier, hors total.`; tete.i.hidden = false; }
 }
 // Les cotes de toutes les cartes se relisent une fois par jour, quand le classeur est à l'écran, celles que tu as d'abord
 const fraiche = c => new Date(cote(c)?.d || 0).toDateString() === new Date().toDateString();
@@ -129,7 +129,7 @@ function relier() {
 // L'écran ne change pas sous une fiche ouverte : il se met à jour à sa fermeture
 function revoir() { if (!box || box.hidden || !tete) return; if (document.querySelector('dialog.cldlg[open]')) { aRevoir = true; return; } aRevoir = false; const y = scrollY; dessiner(); scrollTo(0, y); }
 const etatPartage = () => MEM.etat === 'erreur' ? MEM.erreur : MEM.etat === 'cours' && !MEM.quand ? 'Mise à jour avec ton autre appareil…' : MEM.quand ? `Collection partagée, à jour à ${new Date(MEM.quand).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}` : 'Collection partagée';
-function direPartage() { document.querySelectorAll('.clpart').forEach(p => { p.textContent = etatPartage(); p.classList.toggle('bad', MEM.etat === 'erreur'); }); }
+function direPartage() { document.querySelectorAll('.clpart').forEach(p => { p.textContent = etatPartage(); const e = MEM.etat === 'erreur'; p.classList.toggle('bad', e); if (p.classList.contains('si')) p.hidden = !e; }); }
 function partager() {
   const st = el('p', '', { className: 'mut clpart', role: 'status' }), er = el('p', '', { className: 'bad', role: 'alert' }); let d;
   const lancer = async (b, code) => {
@@ -162,46 +162,54 @@ function dessiner() {
   for (const [k, nom, q] of [['tout', 'Toutes', T.length], ['manque', 'À trouver', T.length - n], ['ai', 'J\'ai', n], ['mieux', 'À améliorer', b]]) { const x = bt(null, '', () => { tri = k; dessiner(); }); x.append(el('span', nom), el('b', String(q))); x.setAttribute('aria-pressed', tri === k); f.append(x); }
   const v = el('div', null, { className: 'clvals' }); tete = { i: el('p', '', { className: 'clinfo', role: 'status' }) };
   for (const [k, nom] of [['a', 'Ma collection'], ['m', 'Ce qui me manque']]) { const d = el('div'); d.append(el('span', nom), tete[k] = el('strong'), tete[k + 'n'] = el('small')); v.append(d); }
-  t.append(el('h2', 'Classeur ' + nomDe(cl)));
-  t.append(g, bar, v, tete.i, f, bt('Ajouter une carte', 'main', ajouter), bt('Mode classeur', 'clrep clmode', ouvrirMode), bt(col.r ? 'Retirer les repères Cardmarket' : 'Compléter avec les repères Cardmarket', 'clrep', () => { col.r = !col.r; garder(); dessiner(); }));
-  if (col.s?.code) { const b = bt(etatPartage(), 'clrep clpart' + (MEM.etat === 'erreur' ? ' bad' : ''), partager); t.append(b); } else t.append(bt(WEB ? 'Relier à mon Mac' : 'Partager avec mon téléphone', 'clrep', partager));
+  const h0 = el('div', null, { className: 'clnom' }), plus = bt('•••', 'clplus', options), duo = el('div', null, { className: 'clduo' }); plus.setAttribute('aria-label', 'Options du classeur'); h0.append(el('h2', nomDe(cl)), plus);
+  duo.append(bt('Mode classeur', 'main clmode', ouvrirMode), bt('Ajouter', 'clrep', ajouter)); t.append(h0, g, bar, v, tete.i, duo);
+  const pt = bt('', 'clrep clpart si bad', partager); pt.hidden = true; t.append(pt); if (col.s?.code && MEM.etat === 'erreur') { pt.textContent = etatPartage(); pt.hidden = false; } if (!col.s?.code) t.append(bt(WEB ? 'Relier à mon Mac' : 'Partager avec mon téléphone', 'cllien', partager));
   const m = el('p', msg, { className: 'clmsg', role: 'status' }); m.hidden = !msg; msg = '';
-  const P = [etagere(), t, m], S = sections().map(s => ({ ...s, vis: s.c.filter(F[tri]) })).filter(s => s.vis.length);
+  const P = [etagere(), t, m, f], S = sections().map(s => ({ ...s, vis: s.c.filter(F[tri]) })).filter(s => s.vis.length);
   if (S.length > 1) { const a = el('select', null, { className: 'claller' }); a.setAttribute('aria-label', 'Aller à un bloc'); a.append(el('option', cl === PIKA ? 'Aller à un bloc…' : 'Aller à une série…', { value: '' })); S.forEach(s => a.append(el('option', s.t, { value: s.id }))); a.onchange = () => { document.getElementById('cl-' + a.value)?.scrollIntoView({ block: 'start' }); a.value = ''; }; P.push(a); }
   for (const s of S) { const z = el('section', null, { className: 'clbloc', id: 'cl-' + s.id }), h = el('h3'), g2 = el('div', null, { className: 'clgrille' }); h.append(el('span', s.t), el('small', `${s.c.filter(etat).length} sur ${s.c.length}`)); s.vis.forEach(c => g2.append(poche(c))); z.append(h, g2); P.push(z); }
-  if (!S.length) P.push(el('p', attente ? 'Je prépare le classeur : je cherche toutes les cartes françaises…' : lc?.pk && pre.get(cl)?.panne ? 'Le catalogue des cartes ne répond pas. Vérifie ta connexion, puis rouvre l\'onglet.' : !T.length ? 'Ce classeur est vide. Touche « Ajouter une carte » : tape son nom ou son numéro, ou scanne-la.' : tri === 'ai' ? 'Tu n\'as encore aucune carte de ce classeur.' : tri === 'mieux' ? 'Aucune carte à améliorer. Ici s\'affichent celles que tu as en dessous de Near Mint.' : 'Ton classeur est complet.', { className: 'clvide' }));
-  if (lc?.h?.length) P.push(bt(`Remettre ${lc.h.length > 1 ? `les ${lc.h.length} cartes retirées` : 'la carte retirée'}`, 'clbas', () => { delete lc.h; garder(); dessiner(); }));
-  if (cl !== PIKA) P.push(deuxFois('Supprimer ce classeur', 'Confirmer : supprimer ce classeur et ses cartes', () => { for (const p of col.p.filter(p => chez(p, cl))) { delete col.e[p.k]; delete col.m[p.k]; } for (const o of [col.e, col.m]) for (const k in o) if (k.startsWith(cl + '-')) delete o[k]; col.p = col.p.filter(p => !chez(p, cl)); pre.delete(cl); col.c = col.c.filter(c => c.id !== cl); cl = PIKA; garder(); dessiner(); scrollTo(0, 0); }));
+  if (!S.length) P.push(el('p', attente ? 'Je prépare le classeur : je cherche toutes les cartes françaises…' : lc?.pk && pre.get(cl)?.panne ? 'Le catalogue des cartes ne répond pas. Vérifie ta connexion, puis rouvre l\'onglet.' : !T.length ? 'Ce classeur est vide. Touche « Ajouter » : tape son nom ou son numéro, ou scanne-la.' : tri === 'ai' ? 'Tu n\'as encore aucune carte de ce classeur.' : tri === 'mieux' ? 'Aucune carte à améliorer. Ici s\'affichent celles que tu as en dessous de Near Mint.' : 'Ton classeur est complet.', { className: 'clvide' }));
   ven ??= lireVen(); box.replaceChildren(...P); mode?.maj(); chiffrer(); pomper(); pomperVentes();
 }
 // L'étagère : une petite couverture par classeur, et « + » pour en créer un
 let couvrir = null;
-const faceDe = c => { const pika = c.id === PIKA, L = pika ? [] : [...cartesPre(c.id).flatMap(s => s.c), ...col.p.filter(p => p.cl === c.id)], b = L.find(x => etat(x) && (x.img || x.ref?.image)) || L.find(x => x.img || x.ref?.image); let i = null; if (b) { i = el('img', null, { alt: '', decoding: 'async', referrerPolicy: 'no-referrer' }); if (b.img) i.src = b.img; else U.showImg(i, b.ref, true, () => i.remove()); } return { nom: c.n, noms: c.pk || c.n, pika, image: i }; };
+const faceDe = c => ({ nom: c.n, pk: c.id === PIKA ? 'Pikachu' : c.pk });
+// Tout ce qui sert rarement est rangé ici, pour garder l'écran simple
+function options() {
+  const lc = leClasseur(), X = [el('p', 'Prix des ventes réussies en priorité, sinon cote Near Mint ou prix boutique, ajustés selon l\'état.', { className: 'mut' })]; let d; const b = (t, f) => X.push(bt(t, 'clopt', () => { d.close(); f(); }));
+  b(col.r ? 'Retirer les repères Cardmarket' : 'Compléter avec les repères Cardmarket', () => { col.r = !col.r; garder(); dessiner(); }); b(col.s?.code ? 'Collection partagée' : WEB ? 'Relier à mon Mac' : 'Partager avec mon téléphone', partager);
+  if (lc?.h?.length) b(`Remettre ${lc.h.length > 1 ? `les ${lc.h.length} cartes retirées` : 'la carte retirée'}`, () => { delete lc.h; garder(); dessiner(); });
+  if (cl !== PIKA) X.push(deuxFois('Supprimer ce classeur', 'Confirmer : supprimer ce classeur et ses cartes', () => { d.close(); for (const p of col.p.filter(p => chez(p, cl))) { delete col.e[p.k]; delete col.m[p.k]; } for (const o of [col.e, col.m]) for (const k in o) if (k.startsWith(cl + '-')) delete o[k]; col.p = col.p.filter(p => !chez(p, cl)); pre.delete(cl); col.c = col.c.filter(c => c.id !== cl); cl = PIKA; garder(); dessiner(); scrollTo(0, 0); }));
+  d = fenetre(nomDe(cl), ...X);
+}
 function etagere() {
   const r = el('div', null, { className: 'cletag', role: 'group' }); r.setAttribute('aria-label', 'Mes classeurs');
   for (const c of classeurs()) { const b = bt(null, 'clvol', () => { cl = c.id; tri = 'tout'; dessiner(); }), v = el('span', null, { className: 'clvc' }); b.setAttribute('aria-pressed', c.id === cl); b.append(v, el('span', c.n)); r.append(b);
     const poser = () => v.replaceChildren(couvrir(el, faceDe(c), true)); if (couvrir) poser(); else import('./mode.mjs').then(m => { couvrir = m.couverture; poser(); }).catch(() => {});
     if (c.pk && !pre.has(c.id)) chargerPre(c.id).then(() => { if (v.isConnected && couvrir) poser(); }); }
-  const p = bt(null, 'clvol neuf', nouveauClasseur); p.append(el('span', '+', { className: 'clvc' }), el('span', 'Créer un classeur')); r.append(p); setTimeout(() => { const a = r.querySelector('[aria-pressed=true]'); if (a) r.scrollLeft = a.offsetLeft - 60; }); return r;
+  const p = bt(null, 'clvol neuf', nouveauClasseur); p.append(el('span', '+', { className: 'clvc' }), el('span', 'Nouveau')); r.append(p); setTimeout(() => { const a = r.querySelector('[aria-pressed=true]'); if (a) r.scrollLeft = a.offsetLeft - 60; }); return r;
 }
 function creerClasseur(n, pk) { const c = { id: 'c' + Date.now().toString(36), n: n.slice(0, 40) }; if (pk) c.pk = pk; col.c.push(c); cl = c.id; tri = 'tout'; garder(); dessiner(); scrollTo(0, 0); return c; }
+// Une seule barre : Pokémon, plusieurs Pokémon, série, ou simple nom pour un classeur vide
 function nouveauClasseur() {
-  let d; const n = el('input', null, { type: 'text', id: 'clnv', placeholder: 'Mes cartes holo, Fusion…', maxLength: 40, autocomplete: 'off' }), er = el('p', '', { className: 'bad', role: 'alert' });
-  const pris = t => classeurs().some(c => net(c.n) === net(t)), f = el('form', null, { className: 'clform' }), l = el('label', 'Nom du classeur'); l.append(n); f.append(l, er, el('button', 'Créer un classeur vide', { type: 'submit' }));
-  f.onsubmit = e => { e.preventDefault(); const t = n.value.trim(); if (!t || pris(t)) { er.textContent = t ? 'Tu as déjà un classeur de ce nom.' : 'Donne un nom à ce classeur.'; n.focus(); return; } d.close(); creerClasseur(t); };
-  const q = el('input', null, { type: 'text', id: 'clpk', placeholder: 'Kyogre, ou Salamèche, Dracaufeu…', maxLength: 78, autocomplete: 'off' }), res = el('p', '', { className: 'mut', role: 'status' }), g = el('form', null, { className: 'clform' }), l2 = el('label', 'N\'importe quel Pokémon, ou plusieurs séparés par une virgule'), ok = el('button', 'Créer ce classeur', { type: 'submit', className: 'main' }); l2.append(q); g.append(l2, res, ok);
-  let titre = '';
-  g.onsubmit = async e => { e.preventDefault(); if (!q.value.trim()) { q.focus(); return; } ok.disabled = true; res.textContent = 'Je cherche les cartes françaises…';
-    try { const r = await chercherNoms(U, q.value), pk = r.noms.join(', '); if (r.inconnus.length || !r.nb) { res.textContent = `Je ne trouve pas « ${r.inconnus.join(' », « ') || q.value} ». Vérifie l'orthographe.`; return; } if (pk.length > 78) { res.textContent = 'Trop de Pokémon pour un seul classeur. Enlèves-en un ou deux.'; return; } if (col.c.some(c => c.pk === pk)) { res.textContent = 'Tu as déjà ce classeur.'; return; }
-      let t = titre || r.noms.slice(0, 3).join(', '); if (pris(t)) t += ' 2'; d.close(); msg = `${pl(r.nb, 'carte')} dans ce classeur. Touche celles que tu as.`; creerClasseur(t, pk); } catch { res.textContent = 'Le catalogue ne répond pas. Réessaie dans un moment.'; } finally { ok.disabled = false; } };
-  const I = el('div', null, { className: 'clidees' }); for (const [t, noms] of IDEES) if (!col.c.some(c => c.n === t)) I.append(bt(t, '', () => { titre = t; q.value = noms; g.requestSubmit(); })); q.oninput = () => { titre = ''; };
-  d = fenetre('Créer un classeur', el('h3', 'Classeur préfait'), el('p', 'Toutes les cartes françaises du Pokémon sont déjà rangées, en gris.', { className: 'mut' }), I, g, el('h3', 'Classeur vide'), el('p', 'Tu ajoutes tes cartes toi-même, par numéro ou en les scannant.', { className: 'mut' }), f); d.classList.add('clcreer');
+  let d, n = 0, t = 0, premier = null; const q = el('input', null, { type: 'search', id: 'clpk', placeholder: 'Kyogre, Évolution Céleste, 25 ans…', maxLength: 90, autocomplete: 'off', spellcheck: false, enterKeyHint: 'go' }), l = el('div', null, { className: 'clliste clnouv' }), st = el('p', '', { className: 'mut', role: 'status' }), aide = 'Tape un Pokémon, plusieurs séparés par des virgules, ou une série.', g = el('form'); q.setAttribute('aria-label', 'Pokémon ou série'); st.textContent = aide;
+  const libre = t => { let x = t, i = 2; while (classeurs().some(c => net(c.n) === net(x))) x = `${t} ${i++}`; return x; };
+  const ligne = (nom, sous, pk, f) => { const b = bt(null, 'clligne', f), v = el('span', null, { className: 'clvc' }), w = el('span'); import('./mode.mjs').then(m => v.replaceChildren(m.couverture(el, { nom, pk }, true))).catch(() => {}); w.append(el('b', nom), el('span', sous)); b.append(v, w); return b; };
+  const creerPre = c => { const a = col.c.find(x => x.pk === c.pk); d.close(); if (a) { cl = a.id; tri = 'tout'; msg = 'Tu avais déjà ce classeur : le voici.'; dessiner(); scrollTo(0, 0); return; } msg = 'Touche les cartes que tu as.'; creerClasseur(libre(c.nom.slice(0, 36)), c.pk); };
+  const chercheMaintenant = async () => { const moi = ++n, v = q.value.trim(); premier = null; if (v.length < 2) { l.replaceChildren(); st.textContent = aide; return; } st.textContent = 'Recherche…';
+    const vide = ligne(v.slice(0, 36), 'Classeur vide, à remplir toi-même', '', () => { d.close(); creerClasseur(libre(v.slice(0, 36))); });
+    try { const { choix, inconnus } = await chercher(U, v); if (moi !== n) return; const C = choix.filter(c => c.pk.length <= 78); premier = C[0] && !inconnus.length ? () => creerPre(C[0]) : null;
+      l.replaceChildren(...C.map(c => ligne(c.nom, `${c.plus ? 'Réunis' : c.serie ? 'Série complète' : 'Pokémon'}, ${pl(c.nb, 'carte')}`, c.pk, () => creerPre(c))), vide); st.textContent = inconnus.length ? `Je ne trouve pas : ${inconnus.join(', ')}.` : choix.length > C.length ? 'Trop de noms pour un seul classeur. Enlèves-en un ou deux.' : C.length ? '' : 'Rien de ce nom dans les cartes françaises.'; }
+    catch { if (moi === n) { l.replaceChildren(vide); st.textContent = 'Le catalogue ne répond pas. Vérifie ta connexion.'; } } };
+  q.oninput = () => { clearTimeout(t); premier = null; t = setTimeout(chercheMaintenant, 300); }; g.onsubmit = async e => { e.preventDefault(); clearTimeout(t); if (!premier) await chercheMaintenant(); premier?.(); };
+  g.append(q); d = fenetre('Nouveau classeur', g, st, l); d.classList.add('haut'); q.focus();
 }
 async function ouvrirMode() {
   if (mode?.ouvert) return; let m; try { m = await import('./mode.mjs'); } catch { msg = 'Le mode classeur n\'a pas pu se charger. Vérifie ta connexion.'; dessiner(); return; }
   const c = classeurs().find(c => c.id === cl), F = { tout: () => true, manque: c => !etat(c), ai: etat, mieux: basse };
-  mode = m.ouvrir({ el, titre: 'Classeur ' + c.n + (tri === 'tout' ? '' : { manque: ', à trouver', ai: ', mes cartes', mieux: ', à améliorer' }[tri]), couv: () => faceDe(c), cartes: () => cartes().filter(F[tri]), apres: () => { mode = null; pomper(); pomperVentes(); },
-    poche(c) { const e = etat(c), b = bt(null, 'clpoche' + (e ? '' : ' manque') + (basse(c) ? ' mieux' : ''), () => fiche(c)), v = visuel(c); v.querySelector('img')?.setAttribute('loading', 'eager'); if (e) v.append(el('em', e)); b.append(v); b.setAttribute('aria-label', `${c.n}, ${c.s || ''}, ${detail(c)}. ${e ? U.CONDS[e] : 'Manquante'}`); return b; } });
+  mode = m.ouvrir({ el, titre: c.n + (tri === 'tout' ? '' : { manque: ', à trouver', ai: ', mes cartes', mieux: ', à améliorer' }[tri]), couv: () => faceDe(c), cartes: () => cartes().filter(F[tri]), apres: () => { mode = null; pomper(); pomperVentes(); },
+    poche(c) { const e = etat(c), b = bt(null, 'clpoche' + (e ? '' : tri === 'manque' ? ' manque vu' : ' manque') + (basse(c) ? ' mieux' : ''), () => fiche(c)), v = visuel(c); const im = v.querySelector('img'); if (im) { im.loading = 'eager'; im.decoding = 'sync'; } if (e) v.append(el('em', e)); b.append(v); b.setAttribute('aria-label', `${c.n}, ${c.s || ''}, ${detail(c)}. ${e ? U.CONDS[e] : 'Manquante'}`); return b; } });
 }
 const deuxFois = (t, sur, f) => bt(t, 'clbas', e => { const b = e.currentTarget; if (b.dataset.sur) return f(); b.dataset.sur = 1; b.textContent = sur; });
 function visuel(c, grand) {
@@ -211,7 +219,7 @@ function visuel(c, grand) {
   if (c.img) { i.onerror = () => { if (grand && i.src !== c.img) i.src = c.img; else rien(); }; i.src = grand ? c.img.replace('/low.webp', '/high.webp') : c.img; } else U.showImg(i, c.ref, !!grand, rien); return w;
 }
 function poche(c) {
-  const e = etat(c), b = bt(null, 'clpoche' + (e ? '' : ' manque') + (basse(c) ? ' mieux' : ''), () => fiche(c)); b.dataset.k = c.k; const v = visuel(c); if (e) v.append(el('em', e));
+  const e = etat(c), b = bt(null, 'clpoche' + (e ? '' : tri === 'manque' ? ' manque vu' : ' manque') + (basse(c) ? ' mieux' : ''), () => fiche(c)); b.dataset.k = c.k; const v = visuel(c); if (e) v.append(el('em', e));
   const l = el('span', null, { className: 'cllegende' }), p = el('span'); ecrirePrix(c, p); chiffres.set(c.k, p); l.append(el('b', cl === PIKA || c.pre ? c.s || 'Série inconnue' : c.n), el('span', c.pre ? `${c.n}, ${detail(c)}` : detail(c) || c.n), p); b.append(v, l);
   b.setAttribute('aria-label', `${c.n}, ${c.s || ''}, ${detail(c)}. ${e ? U.CONDS[e] : 'Manquante'}`); return b;
 }
@@ -243,10 +251,10 @@ function fiche(c) {
   const V = el('details', null, { className: 'clbou' }), z = el('div'); V.append(el('summary', 'Dernières ventes réussies'), z); V.ontoggle = () => { if (!V.open || z.childElementCount) return; z.append(el('p', 'Chargement…', { className: 'mut' }));
     U.ventes({ id: vente(c).i, detail: 1, ...specV(c) }).then(r => z.replaceChildren(...U.venVue(r)), () => { z.replaceChildren(); V.open = false; V.firstChild.textContent = 'Dernières ventes : réessaie dans un moment'; }); };
   const X = [v, el('p', [c.s, detail(c)].filter(Boolean).join(', '), { className: 'mut' }), ...(c.o ? [el('p', c.o, { className: 'mut' })] : []), el('p', avant ? 'État de ta carte' : 'Tu l\'as ? Choisis son état', { className: 'clq' }), g, ok, ...(avant ? [bt('Je ne l\'ai plus', 'clbas', () => { delete col.e[c.k]; garder(); d.close(); maj(c); })] : []), pv, note, V, ...(c.pc ? [B] : []), L];
-  const F = c.id && !c.perso && cl === PIKA ? cartes().filter(x => x.id === c.id && !x.perso) : [];
+  const F = c.id && !c.perso && (cl === PIKA || c.pre) ? cartes().filter(x => x.id === c.id && !x.perso) : [];
   if (F.length > 1) { const s = el('select', null, { id: id + 'v' }); F.forEach(x => s.append(el('option', [x.v || 'Normale', x.bloc].join(', '), { value: x.k }))); s.value = c.k; s.onchange = () => { const x = F.find(x => x.k === s.value); d.close(); fiche(x); }; X.push(el('label', 'Voir une autre version', { htmlFor: id + 'v' }), s); }
   X.push(el('label', 'Prix payé ou vu, en euros', { htmlFor: id }), pi);
-  if (c.pre && leClasseur()) X.push(deuxFois('Retirer cette carte du classeur', 'Confirmer : elle ne sera plus affichée ici', () => { (leClasseur().h ??= []).push(c.id); delete col.e[c.k]; delete col.m[c.k]; garder(); d.close(); dessiner(); }));
+  if (c.pre && leClasseur()) X.push(deuxFois('Retirer cette carte du classeur', 'Confirmer : elle ne sera plus affichée ici', () => { (leClasseur().h ??= []).push(c.h || c.id); delete col.e[c.k]; delete col.m[c.k]; garder(); d.close(); dessiner(); }));
   if (c.perso) X.push(deuxFois('Retirer du classeur', 'Confirmer : retirer cette carte', () => { col.p = col.p.filter(p => p.k !== c.k); delete col.e[c.k]; delete col.m[c.k]; garder(); d.close(); dessiner(); }));
   voir(); d = fenetre(c.n, ...X); const lu = lireTout(c); if (lu) { if (pv.textContent === 'Sans prix') { pv.textContent = 'Recherche des ventes…'; note.textContent = ''; } lu.then(() => { if (d.isConnected) voir(); }); }
   // La bonne fiche Cardmarket se cherche une seule fois, à la première ouverture de la carte
@@ -307,7 +315,7 @@ function place(x) {
   if (x.variant === 'rev') return v(/^Reverse/); if (x.variant === 'stamp') return /toys/i.test(x.stamp || '') ? v(/Toys/) : /play/i.test(x.stamp || '') ? v(/Play!/) : null; if (x.ed === 'first') return v(/^Édition 1$/);
   return L.find(({ c }) => c.pv === 1)?.c || v(/^(Normale|Illimitée|)$/) || null;
 }
-const dansPre = (x, id) => (x.lang || 'fr') === 'fr' && !x.extra && x.variant !== 'rev' && x.variant !== 'stamp' && x.ed !== 'first' ? cartesPre(id).flatMap(s => s.c).find(c => c.id === x.id) : null;
+const dansPre = (x, id) => (x.lang || 'fr') === 'fr' && !x.extra && x.variant !== 'stamp' && x.ed !== 'first' ? cartesPre(id).flatMap(s => s.c).find(c => c.id === x.id && (c.pv === 2) === (x.variant === 'rev')) : null;
 function ranger(l, cible) {
   const N = new Map(); let deja = 0;
   if (cible === 'auto' && l.some(x => !place(x) && !col.c.some(z => dansPre(x, z.id))) && !col.c.some(c => c.id === 'divers')) col.c.push({ id: 'divers', n: 'Divers' });
