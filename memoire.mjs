@@ -9,7 +9,7 @@ export function aplat(c) {
   const o = {};
   for (const k in c.e) o['e:' + k] = c.e[k];
   for (const k in c.m) o['m:' + k] = c.m[k];
-  for (const x of c.c) o['c:' + x.id] = x.n;
+  for (const x of c.c) o['c:' + x.id] = x.pk || x.h?.length ? JSON.stringify([x.n, x.pk || '', x.h || []]) : x.n;
   for (const x of c.p) o['p:' + x.k] = JSON.stringify(Object.entries(x.img ? { ...x, img: sig(x.img) } : x).filter(([, v]) => v !== undefined && v !== '').sort(([a], [b]) => a < b ? -1 : 1));
   return o;
 }
@@ -46,7 +46,7 @@ export function lien(o) {
   const M = { etat: '', erreur: '', quand: 0 };
   async function appel(s, corps) {
     const r = await fetch('/memoire', { method: corps ? 'POST' : 'GET', body: corps, cache: 'no-store', signal: AbortSignal.timeout(50000), keepalive: !!corps && corps.length < 50000,
-      headers: { 'X-Estimateur': '1', 'X-Code': s.code, ...(s.v ? { 'X-Version': s.v } : {}) } });
+      headers: { 'X-Estimateur': '1', 'X-Format': '2', 'X-Code': s.code, ...(s.v ? { 'X-Version': s.v } : {}) } });
     if (r.status === 412) return { conflit: 1 };
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw Error(MOTS[r.status === 413 ? 'taille' : j.erreur] || 'La mémoire commune ne répond pas. Nouvel essai automatique.');
