@@ -97,7 +97,7 @@ def fabriquer():
         R.append([x['idProduct'], v[0] if v else nom, (v[1] if v else '') or serie, type_, milieu(g), n] + (v[3:] if v else []))
     if len(R) < 500: raise ValueError('catalogue incomplet')
     for i, v in F.items(): R.append([i, v[0], v[1], TYPES_CV.get(v[2], v[2] if v[2] in GENRES else 'coffret'), milieu(prix.get(i) or {}), ''] + v[3:])
-    return {'cv': [sum(len(x) > 6 for x in R), len(F), dit.get('pages'), dit.get('cv')], 'types': sorted({v[2] for v in F.values()}), 'date': pg.get('createdAt', '')[:10], 'p': R}
+    return {'cv': [sum(len(x) > 6 for x in R), len(F), dit.get('pages')], 'types': sorted({v[2] for v in F.values()}), 'date': pg.get('createdAt', '')[:10], 'p': R}
 
 class handler(BaseHTTPRequestHandler):
     def do_GET(self):

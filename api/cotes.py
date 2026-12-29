@@ -195,9 +195,6 @@ class handler(BaseHTTPRequestHandler):
                 r, garde = serie([int(x) for x in q['ids'][0].split(',')[:400]]), 21600
             elif 'nom' in q and 'numero' in q:
                 r, garde = cote(q['nom'][0], q['numero'][0]), 3600
-            elif 'scelle' in q:
-                L = cv('search', q=q['scelle'][0][:80], game='pokemon', item_type='sealed')
-                r, garde = {'refus': motif.get('r')} if L is None else {'n': len(L.get('results') or []), 'r': (L.get('results') or [])[:5]}, 0
             elif 'tout' in q:
                 nom = q['tout'][0][:30].strip()
                 if not re.fullmatch(r"[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ' .-]{2,}", nom): raise ValueError
