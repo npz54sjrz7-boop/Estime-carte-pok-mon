@@ -4,13 +4,15 @@
 
 const sig = s => { let h = 7; for (let i = 0; i < s.length; i++) h = h * 31 + s.charCodeAt(i) | 0; return s.length + ':' + h; };
 
+const ligne = x => Object.entries(x.img ? { ...x, img: sig(x.img) } : x).filter(([, v]) => v !== undefined && v !== '').sort(([a], [b]) => a < b ? -1 : 1);
 // Collection mise à plat : une ligne par état, prix noté, carte ajoutée et classeur. Une photo y est résumée.
 export function aplat(c) {
   const o = {};
   for (const k in c.e) o['e:' + k] = c.e[k];
   for (const k in c.m) o['m:' + k] = c.m[k] + '|' + (c.d?.[k] || ''); // le prix et le jour où il a été noté vont ensemble
   for (const x of c.c) o['c:' + x.id] = x.pk || x.h?.length ? JSON.stringify([x.n, x.pk || '', x.h || []]) : x.n;
-  for (const x of c.p) o['p:' + x.k] = JSON.stringify(Object.entries(x.img ? { ...x, img: sig(x.img) } : x).filter(([, v]) => v !== undefined && v !== '').sort(([a], [b]) => a < b ? -1 : 1));
+  for (const x of c.p) o['p:' + x.k] = JSON.stringify(ligne(x));
+  for (const x of c.o || []) o['o:' + x.k] = JSON.stringify(ligne(x)); // cartes gradées et objets scellés
   return o;
 }
 export const pareil = (a, b) => { const k = Object.keys(a); return k.length === Object.keys(b).length && k.every(x => a[x] === b[x]); };
@@ -25,11 +27,11 @@ export function reunir(base, moi, eux, A = aplat(moi), B = aplat(eux)) {
     if (r === undefined) return moi;
     return base ? moi : eux;
   };
-  const R = { e: {}, m: {}, d: {}, p: [], c: [] }, U = [...new Set([...Object.keys(B), ...Object.keys(A)])];
+  const R = { e: {}, m: {}, d: {}, p: [], c: [], o: [] }, U = [...new Set([...Object.keys(B), ...Object.keys(A)])];
   for (const k of U) {
     const t = k[0], i = k.slice(2), s = pris(k);
     if (t === 'e' || t === 'm') { if (s[t][i] !== undefined) R[t][i] = s[t][i]; if (t === 'm' && s.d?.[i]) R.d[i] = s.d[i]; }
-    else { const x = s[t].find(x => (t === 'p' ? x.k : x.id) === i); if (x) R[t].push(x); }
+    else { const x = (s[t] || []).find(x => (t === 'c' ? x.id : x.k) === i); if (x) R[t].push(x); }
   }
   // Une carte ajoutée dans un classeur que l'autre appareil vient de supprimer : le classeur revient avec elle
   for (const x of R.p) if (x.cl && !R.c.some(c => c.id === x.cl)) R.c.push([...moi.c, ...eux.c].find(c => c.id === x.cl) || { id: x.cl, n: 'Classeur' });
@@ -46,13 +48,13 @@ export function lien(o) {
   const M = { etat: '', erreur: '', quand: 0 };
   async function appel(s, corps) {
     const r = await fetch('/memoire', { method: corps ? 'POST' : 'GET', body: corps, cache: 'no-store', signal: AbortSignal.timeout(50000), keepalive: !!corps && corps.length < 50000,
-      headers: { 'X-Estimateur': '1', 'X-Format': '2', 'X-Code': s.code, ...(s.v ? { 'X-Version': s.v } : {}) } });
+      headers: { 'X-Estimateur': '1', 'X-Format': '3', 'X-Code': s.code, ...(s.v ? { 'X-Version': s.v } : {}) } });
     if (r.status === 412) return { conflit: 1 };
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw Error(MOTS[r.status === 413 ? 'taille' : j.erreur] || 'La mémoire commune ne répond pas. Nouvel essai automatique.');
     return j;
   }
-  const propre = c => o.nettoyer({ e: c.e, m: c.m, d: c.d, p: c.p, c: c.c });
+  const propre = c => o.nettoyer({ e: c.e, m: c.m, d: c.d, p: c.p, c: c.c, o: c.o });
   async function tour(lecture) {
     for (let n = 0; n < 5; n++) {
       const s = o.lire().s; if (!s?.code) return;
