@@ -155,11 +155,11 @@ def fiche(i, version, detail, mot=''):
     try:
         s = None
         # Demande complète d'abord, puis plus simple si le service la refuse
-        F = ({'grade': 'raw', 'limit': 50}, {'grade': 'raw', 'limit': 20}, {'grade': 'raw'}, {})
+        F = ({'grade': 'raw', 'limit': 20}, {'grade': 'raw'}, {})  # 50 est refusé depuis le 29/12/2026
         for n in range(forme[0], len(F)) if r['nb'] and detail else ():
             s = cv(f'cards/{i}/sales', **F[n], **q)
             if s is not None: forme[0] = n; r['forme'] = n; break
-    except Pause: s, r['partiel'] = None, True  # quota des ventes détaillées atteint : le prix, lui, reste valable
+    except Pause as e: s, r['partiel'], r['cause'] = None, True, [str(e), *quota.values()]  # quota des ventes détaillées atteint : le prix, lui, reste valable
     else:
         # Des ventes annoncées mais aucun détail reçu : on le dit, et on redemande plus tôt
         if r['nb'] and detail and not (s or {}).get('sales'): r['partiel'] = True; r['vide'] = motif.get('r', 'refus') if s is None else sorted(s)[:12]
