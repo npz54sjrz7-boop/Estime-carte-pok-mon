@@ -144,7 +144,7 @@ def fiche(i, version, detail):
     r.update(prix=g.get('price'), bas=g.get('price_min'), haut=g.get('price_max'), nb=g.get('nb_sales') or 0, jours=g.get('window_days'), base=g.get('sample_size'), vieux=bool(g.get('is_stale')), dernier=g.get('last_sale_date'),
              gradees=[[y.get('grade_label'), y['price'], y.get('nb_sales')] for y in G if y.get('grade') != 'raw' and y.get('price') and (y.get('nb_sales') or 0) > 2][:6])
     try: s = cv(f'cards/{i}/sales', grade='raw', limit=50, **q) if r['nb'] and detail else None
-    except Pause: s = None  # quota des ventes détaillées atteint : le prix, lui, reste valable
+    except Pause: s, r['partiel'] = None, True  # quota des ventes détaillées atteint : le prix, lui, reste valable
     vues = set()
     for y in (s or {}).get('sales') or []:
         t = y.get('listing_title') or ''; c = (plat(t), y['price'])
@@ -185,7 +185,7 @@ class handler(BaseHTTPRequestHandler):
         except Exception as e:
             print('erreur', type(e).__name__, e)
             return self.repondre(502, {'erreur': 'source indisponible'}, 0)
-        self.repondre(200, r, garde)
+        self.repondre(200, r, 120 if isinstance(r, dict) and r.get('partiel') else garde)
     def repondre(self, code, r, garde):
         corps = json.dumps(r, ensure_ascii=False).encode()
         self.send_response(code)
