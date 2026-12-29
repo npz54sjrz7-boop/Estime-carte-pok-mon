@@ -102,7 +102,9 @@ def associer(N, titre, variante='', details='', langue_sure=False):
     t = plat(titre.replace('-', ' - ') if ' ' not in titre else titre); t = re.sub(r' - ', ' - ', t); v = plat(variante); d = plat(details)[:500]; tv = t + ' ' + v
     slug = ' ' not in titre
     if slug: t = plat(titre).replace('-', ' '); tv = t + ' ' + v
-    if 'pikachu' not in t or REJET.search(tv) or REJET.search(d[:160]): return None
+    # « Pokémon Ensemble » est un tampon de la carte 25/165, pas un lot
+    sans = tv.replace('ensemble', '') if '25/165' in numeros(t) else tv
+    if 'pikachu' not in t or REJET.search(sans) or REJET.search(d[:160]): return None
     if re.search(r'jumbo|geante|\bxxl\b', tv): return None
     base = t if not slug else plat(titre)
     L = []
@@ -136,7 +138,14 @@ def associer(N, titre, variante='', details='', langue_sure=False):
     # Version
     def cherche(*m): return [c for c in L if any(x in c['k'] for x in m)]
     rev = re.search(r'reverse|\brev\b', tv); R = None
-    if re.search(r'tampon|stamp|staff|play ?!|calendrier|flocon|snow|toys|academie|journee|championnat|world champ|error|erreur|misprint|crimp', tv):
+    go = any(c['k'].endswith('~tampongo') for c in L)
+    if re.search(r'\b(winner|gagnant)\b', tv): R = cherche('~gagnant')
+    elif re.search(r'\b(ensemble|together)\b|poke ?post', tv) and cherche('~ensemble'): R = [] if re.search(r'evoli', tv) else cherche('~ensemble')
+    elif cherche('~20ans') and re.search(r'tampon|stamp|promo', tv) and not re.search('toys', tv):
+        if not re.search(r'\b20 ?(ans|e|eme|th)\b', tv): return None
+        R = cherche('~20ans')
+    elif go and re.search(r'tampon|stamp', tv): R = cherche('~tampongo')
+    elif re.search(r'tampon|stamp|staff|play ?!|calendrier|flocon|snow|toys|academie|journee|championnat|world champ|error|erreur|misprint|crimp', tv):
         if re.search(r'calendrier|flocon|snow', tv): R = cherche('flocon')
         elif re.search(r'championnat|world champ', tv): R = cherche('championnats')
         elif 'journee' in tv: R = cherche('journee')
