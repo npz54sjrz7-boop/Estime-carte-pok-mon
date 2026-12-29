@@ -1,0 +1,91 @@
+// Mémoire commune : la même collection sur le Mac et sur le téléphone.
+// Chaque appareil garde aussi une copie de la dernière version commune (s.base). En la comparant à la sienne et à celle
+// en ligne, on sait ce qui a changé de chaque côté : rien ne se perd, même après des changements hors connexion.
+
+const sig = s => { let h = 7; for (let i = 0; i < s.length; i++) h = h * 31 + s.charCodeAt(i) | 0; return s.length + ':' + h; };
+
+// Collection mise à plat : une ligne par état, prix noté, carte ajoutée et classeur. Une photo y est résumée.
+export function aplat(c) {
+  const o = {};
+  for (const k in c.e) o['e:' + k] = c.e[k];
+  for (const k in c.m) o['m:' + k] = c.m[k];
+  for (const x of c.c) o['c:' + x.id] = x.n;
+  for (const x of c.p) o['p:' + x.k] = JSON.stringify(Object.entries(x.img ? { ...x, img: sig(x.img) } : x).filter(([, v]) => v !== undefined && v !== '').sort(([a], [b]) => a < b ? -1 : 1));
+  return o;
+}
+export const pareil = (a, b) => { const k = Object.keys(a); return k.length === Object.keys(b).length && k.every(x => a[x] === b[x]); };
+
+// Réunit les deux côtés. base vaut null à la première liaison : tout s'ajoute, et la version commune l'emporte en cas de désaccord.
+export function reunir(base, moi, eux, A = aplat(moi), B = aplat(eux)) {
+  const z = base || {}, pris = k => {
+    const b = z[k], l = A[k], r = B[k];
+    if (l === r || r === b) return moi;
+    if (l === b) return eux;
+    if (l === undefined) return eux; // retiré ici, modifié là-bas : on garde la carte
+    if (r === undefined) return moi;
+    return base ? moi : eux;
+  };
+  const R = { e: {}, m: {}, p: [], c: [] }, U = [...new Set([...Object.keys(B), ...Object.keys(A)])];
+  for (const k of U) {
+    const t = k[0], i = k.slice(2), s = pris(k);
+    if (t === 'e' || t === 'm') { if (s[t][i] !== undefined) R[t][i] = s[t][i]; }
+    else { const x = s[t].find(x => (t === 'p' ? x.k : x.id) === i); if (x) R[t].push(x); }
+  }
+  // Une carte ajoutée dans un classeur que l'autre appareil vient de supprimer : le classeur revient avec elle
+  for (const x of R.p) if (x.cl && !R.c.some(c => c.id === x.cl)) R.c.push([...moi.c, ...eux.c].find(c => c.id === x.cl) || { id: x.cl, n: 'Classeur' });
+  return R;
+}
+
+const MOTS = { code: 'Ce code n\'est pas le bon.', memoire: 'La mémoire commune n\'est pas encore ouverte.', taille: 'Trop de photos ajoutées pour la mémoire commune.' };
+export const codeNet = t => String(t || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+export const codeVu = t => t.replace(/(.{4})(?=.)/g, '$1-');
+
+// o.lire() : collection de cet appareil, o.poser(R, s) : l'enregistre, o.nettoyer(x) : vérifie ce qui arrive, o.dire() : état à afficher
+export function lien(o) {
+  let actif = null, encore = false, minuteur = 0, vu = 0;
+  const M = { etat: '', erreur: '', quand: 0 };
+  async function appel(s, corps) {
+    const r = await fetch('/memoire', { method: corps ? 'POST' : 'GET', body: corps, cache: 'no-store', signal: AbortSignal.timeout(50000), keepalive: !!corps && corps.length < 50000,
+      headers: { 'X-Estimateur': '1', 'X-Code': s.code, ...(s.v ? { 'X-Version': s.v } : {}) } });
+    if (r.status === 412) return { conflit: 1 };
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw Error(MOTS[r.status === 413 ? 'taille' : j.erreur] || 'La mémoire commune ne répond pas. Nouvel essai automatique.');
+    return j;
+  }
+  const propre = c => o.nettoyer({ e: c.e, m: c.m, p: c.p, c: c.c });
+  async function tour(lecture) {
+    for (let n = 0; n < 5; n++) {
+      const s = o.lire().s; if (!s?.code) return;
+      let A = propre(o.lire());
+      if (lecture || !s.v || !s.base) {
+        const r = await appel(s); vu = Date.now(); if (o.lire().s?.code !== s.code) return;
+        if (r.vide) { if (s.v) throw Error('La mémoire commune a été effacée. Ta collection reste sur cet appareil.'); }
+        else if (!r.pareil) {
+          const eux = o.nettoyer(r.col); o.poser(reunir(s.base, o.lire(), eux, aplat(propre(o.lire())), aplat(eux)), { code: s.code, v: r.v, base: aplat(eux) });
+          A = propre(o.lire());
+        }
+      }
+      const t = o.lire().s, plat = aplat(A); if (t.base && pareil(plat, t.base)) return;
+      const r = await appel(t, JSON.stringify(A)); if (o.lire().s?.code !== s.code) return;
+      if (r.conflit) { lecture = true; if (!t.v) o.poser(null, { code: t.code }); continue; }
+      o.poser(null, { code: t.code, v: r.v, base: plat });
+      if (pareil(aplat(propre(o.lire())), plat)) return;
+      lecture = false;
+    }
+    throw Error('La mémoire commune est occupée. Nouvel essai automatique.');
+  }
+  // Un seul échange à la fois : un changement fait pendant l'échange part juste après
+  M.synchro = (lecture = true) => {
+    clearTimeout(minuteur); minuteur = 0;
+    if (!o.lire().s?.code) return Promise.resolve();
+    if (actif) { encore ||= !lecture; return actif; }
+    M.etat = 'cours'; o.dire();
+    return actif = tour(lecture).then(() => { M.etat = 'ok'; M.erreur = ''; M.quand = Date.now(); }, e => { M.etat = 'erreur'; M.erreur = /^(La mémoire|Ce code|Trop)/.test(e.message) ? e.message : 'Pas de connexion : tes changements partiront plus tard.'; })
+      .then(() => { actif = null; o.dire(); if (encore) { encore = false; M.bientot(); } });
+  };
+  M.bientot = () => { if (o.lire().s?.code) { clearTimeout(minuteur); minuteur = setTimeout(() => M.synchro(false), 3000); } };
+  // En quittant l'appli, ce qui attend part tout de suite. En revenant, on relit l'autre appareil.
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { if (minuteur) M.synchro(false); } else if (o.visible() && Date.now() - vu > 5000) M.synchro(); });
+  setInterval(() => { if (o.visible() && !minuteur) M.synchro(); }, 60000);
+  return M;
+}
