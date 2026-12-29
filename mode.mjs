@@ -1,21 +1,14 @@
 // Mode classeur : le classeur en 3D, à feuilleter au doigt, à la souris ou avec les flèches. Même contenu que la liste.
 // Rien ne tourne en continu : seules les pages visibles existent, et l'écran ne bouge que quand on tourne une page.
 import { teinte } from './classeurs.mjs';
-const PIKA = `<svg viewBox="0 0 240 240" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><defs><linearGradient id="ID" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff1a8"/><stop offset=".45" stop-color="#ffd42a"/><stop offset=".7" stop-color="#c8920f"/><stop offset="1" stop-color="#ffe98a"/></linearGradient></defs>
-<path d="M170 196l22-10-10-20 26-10-8-22 34-14 2-44-62 32 8 20-24 10 6 18-14 8z" fill="url(#ID)" opacity=".95"/>
-<path d="M66 96C46 74 26 44 20 14c26 8 54 34 68 62zM154 78c12-30 36-58 62-68-2 32-18 64-42 86z" fill="url(#ID)"/>
-<path d="M20 14c5 24 17 44 29 60l17-24C52 34 36 20 20 14zM216 10c-3 24-12 44-24 62l-19-22c12-18 28-32 43-40z" fill="#17171c"/>
-<path d="M120 66c44 0 70 30 72 64 1 12-2 24-8 34 10 14 14 30 14 48 0 10-10 16-22 16H64c-12 0-22-6-22-16 0-18 4-34 14-48-6-10-9-22-8-34 2-34 28-64 72-64z" fill="url(#ID)"/>
-<path d="M62 176c14 14 34 21 58 21s44-7 58-21" stroke="#17171c" stroke-width="3" opacity=".35"/>
-<circle cx="84" cy="124" r="11.500" fill="#17171c"/><circle cx="156" cy="124" r="11.500" fill="#17171c"/><circle cx="87.500" cy="119.500" r="4" fill="#fff"/><circle cx="159.500" cy="119.500" r="4" fill="#fff"/>
-<path d="M116.500 138h7l-3.500 4z" fill="#17171c" stroke="#17171c" stroke-width="2"/><path d="M100 148c5 8 15 8 20 0 5 8 15 8 20 0" stroke="#17171c" stroke-width="3.500"/><path d="M108 153c2 14 22 14 24 0-4 2-9 1-12-3-3 4-8 5-12 3z" fill="#b5382c"/>
-<circle cx="64" cy="152" r="14" fill="#d8402f"/><circle cx="176" cy="152" r="14" fill="#d8402f"/>
-<path d="M88 214c-2-10 0-18 6-24M152 214c2-10 0-18-6-24" stroke="#17171c" stroke-width="3" opacity=".6"/></svg>`;
+const EMBLEME = `<svg viewBox="0 0 240 240" fill="none" stroke-linejoin="round" aria-hidden="true"><defs><linearGradient id="ID" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff1a8"/><stop offset=".45" stop-color="#ffd42a"/><stop offset=".7" stop-color="#c8920f"/><stop offset="1" stop-color="#ffe98a"/></linearGradient></defs>
+<circle cx="120" cy="120" r="104" stroke="url(#ID)" stroke-width="5"/><circle cx="120" cy="120" r="93" stroke="url(#ID)" stroke-width="1.5" stroke-dasharray="2 7" stroke-linecap="round"/>
+<path d="M140 42 74 132h38l-14 66 70-94h-40z" fill="url(#ID)" stroke="#fff1a8" stroke-width="2"/></svg>`;
 let nPika = 0;
 // Couverture : similicuir matelassé, surpiqûre, dessin ou illustration, titre doré, fermeture éclair
 export function couverture(el, { nom, noms, pika, image }, mini) {
   const c = el('div', null, { className: 'mccouv' + (mini ? ' mini' : '') }), [a, b] = teinte(noms || nom); c.style.setProperty('--c1', a); c.style.setProperty('--c2', b);
-  const m = el('div', null, { className: 'mcmotif' }); if (pika) m.innerHTML = PIKA.replaceAll('ID', 'pk' + ++nPika); else if (image) { m.classList.add('fen'); m.append(image); } else m.append(el('span', (nom || '?').trim()[0].toUpperCase()));
+  const m = el('div', null, { className: 'mcmotif' }); if (pika) m.innerHTML = EMBLEME.replaceAll('ID', 'pk' + ++nPika); else if (image) { m.classList.add('fen'); m.append(image); } else m.append(el('span', (nom || '?').trim()[0].toUpperCase()));
   c.append(el('i', null, { className: 'mcpiq' }), m); if (!mini) c.append(el('strong', nom), el('small', 'Collection')); return c;
 }
 export function ouvrir({ el, titre, couv, cartes, poche, apres }) {
