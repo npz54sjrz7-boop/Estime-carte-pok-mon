@@ -2,11 +2,12 @@
 
 /cote?nom=&numero=  -> cotes TCG Crew
 /serie?ids=1,2      -> fiches et prix Cardmarket de la série de ces cartes
+/ventes?carte=&num=&ext=[&detail=1&version=reverse] -> ventes réussies (CollectValue)
 """
-import gzip, json, os, tempfile, threading, time, urllib.request
+import gzip, json, os, re, tempfile, threading, time, unicodedata, urllib.error, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, urlencode, urlparse
 
 AGENT = 'estimateur-pokemon/1.0'
 CM = 'https://downloads.s3.cardmarket.com/productCatalog/'
@@ -59,6 +60,65 @@ def serie(ids):
     e = max(set(exps), key=exps.count)
     return {'date': d['date'], 'cartes': [{'id': c[0], 'nom': c[2], 'prix': dict(zip(CHAMPS, c[3] or []))} for c in d['cartes'] if c[1] == e]}
 
+# --- Ventes réussies : CollectValue, cartes françaises. La clé reste ici, sur le serveur. ---
+CV = 'https://collectvalue.fr/api/v1/public/'
+CLE = (os.environ.get('COLLECTVALUE_KEY') or os.environ.get('estimateur') or '').strip()
+quota = {}
+
+class Pause(Exception):
+    """Clé absente, limite atteinte ou service indisponible : à ne pas garder en mémoire."""
+
+def cv(chemin, **q):
+    if not CLE: raise Pause('cle')
+    req = urllib.request.Request(CV + chemin + ('?' + urlencode(q) if q else ''), headers={'X-API-Key': CLE, 'User-Agent': AGENT, 'Accept': 'application/json'})
+    try:
+        with urllib.request.urlopen(req, timeout=15) as r:
+            quota.update({k: r.headers.get('X-' + k) for k in ('RateLimit-Limit', 'RateLimit-Remaining', 'Quota-Limit', 'Quota-Remaining')})
+            return json.load(r)
+    except urllib.error.HTTPError as e:
+        if e.code in (404, 422): return None
+        raise Pause({401: 'cle', 403: 'cle', 402: 'mois', 429: 'minute'}.get(e.code, 'service'))
+
+def plat(t):
+    t = unicodedata.normalize('NFD', (t or '').replace('δ', 'delta').replace('☆', 'star').replace('★', 'star'))
+    return re.sub(r'[^a-z0-9]', '', ''.join(c for c in t if not unicodedata.combining(c)).lower())
+
+def numero(n):
+    """« 004/102 » -> ('4', '102') ; « SVP 053 » -> ('53', '')"""
+    a, _, b = (n or '').upper().replace(' ', '').partition('/')
+    f = lambda x: re.sub(r'(?<![0-9])0+(?=[0-9])', '', x)
+    return f(re.sub(r'^(SVP|MEP)', '', a)), f(b)
+
+def ventes(nom, num, ext, detail, version):
+    d = cv('search', q=(nom + ' ' + num.split('/')[0]).strip(), game='pokemon', item_type='card')
+    L = (d or {}).get('results') or []
+    a, b = numero(num); n, e = plat(nom), plat(ext)
+    def bon(x):
+        c, t = numero(x.get('number_display') or x.get('number')); m = plat(x.get('name'))
+        return c == a and (not b or not t or b == t) and bool(m) and (n in m or m in n)
+    T = [x for x in L if bon(x)]
+    if len(T) > 1: T = [x for x in T if plat(x.get('set_name')) == e] or T
+    vus = [[x.get(k) for k in ('item_id', 'name', 'number_display', 'set_name', 'variant_label')] for x in L[:8]]
+    if len({x['item_id'] for x in T}) != 1: return {'trouve': False, 'proches': vus}
+    x = T[0]
+    r = {'trouve': True, 'id': x['item_id'], 'nom': x['name'], 'serie': x.get('set_name'), 'page': x.get('url'), 'version': x.get('variant'), 'prix': x.get('raw_price'), 'nb': x.get('nb_sales') or 0}
+    if not detail: return r
+    q = {}
+    f = cv(f"cards/{x['item_id']}") or {}
+    r['versions'] = [[v['value'], v['label'], v['price']] for v in f.get('variant_list') or []]
+    if version:
+        v = next((v for v in r['versions'] if v[0] == version), None)
+        if not v: return {**r, 'prix': None, 'nb': 0, 'absente': True, 'dernieres': [], 'gradees': []}
+        if v[0] != f.get('variant'): f = cv(f"cards/{x['item_id']}", variant=version) or {}
+        q = {'variant': version}
+    r['version'] = f.get('variant')
+    G = f.get('grades') or []; g = next((g for g in G if g.get('grade') == 'raw'), {})
+    r.update(prix=g.get('price'), bas=g.get('price_min'), haut=g.get('price_max'), nb=g.get('nb_sales') or 0, jours=g.get('window_days'), base=g.get('sample_size'), vieux=bool(g.get('is_stale')), dernier=g.get('last_sale_date'),
+             gradees=[[y.get('grade_label'), y['price'], y.get('nb_sales')] for y in G if y.get('grade') != 'raw' and y.get('price')][:6])
+    s = cv(f"cards/{x['item_id']}/sales", grade='raw', limit=6, **q) if r['nb'] else None
+    r['dernieres'] = [[y['price'], y['sale_date'], y.get('listing_title'), y.get('listing_url'), y.get('source')] for y in (s or {}).get('data') or []]
+    return r
+
 class handler(BaseHTTPRequestHandler):
     def do_GET(self):
         q = parse_qs(urlparse(self.path).query)
@@ -67,8 +127,15 @@ class handler(BaseHTTPRequestHandler):
                 r, garde = serie([int(x) for x in q['ids'][0].split(',')[:400]]), 21600
             elif 'nom' in q and 'numero' in q:
                 r, garde = cote(q['nom'][0], q['numero'][0]), 3600
+            elif 'carte' in q and 'num' in q:
+                v = {k: q.get(k, [''])[0][:80] for k in ('carte', 'num', 'ext', 'detail', 'version')}
+                r, garde = ventes(v['carte'], v['num'], v['ext'], bool(v['detail']), v['version']), 82800
+                print('quota', json.dumps(quota))
             else:
                 return self.repondre(400, {'erreur': 'demande incomplète'}, 0)
+        except Pause as e:
+            print('pause', e)
+            return self.repondre(503, {'erreur': 'pause', 'cause': str(e)}, 0)
         except ValueError as e:
             return self.repondre(400, {'erreur': 'demande incorrecte'}, 0)
         except Exception as e:
