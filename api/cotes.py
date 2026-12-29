@@ -113,6 +113,21 @@ def ventes(nom, num, ext, sid, detail, version):
     r = {'trouve': True, 'id': x['item_id'], 'nom': x['name'], 'serie': x.get('set_name'), 'page': x.get('url'), 'version': x.get('variant'), 'prix': x.get('raw_price'), 'nb': x.get('nb_sales') or 0}
     return {**r, **fiche(x['item_id'], version, detail)} if detail or version else r
 
+# L'état se lit dans le titre de l'annonce, du plus abîmé au plus beau. « EX » seul est souvent le nom d'une série.
+ETATS = [('', r'\b(psa|pca|ccc|cgc|bgs|pcg|gradee?|proxy|custom|fausse|replica|jumbo|lot|japonaise?|jap|japan|anglaise?|english|eng|allemande?|italienne?|coreenne?)\b'),
+         ('PO', r'\b(poor|po|hs|tres (abimee?|usee?)|mauvais etat|dechiree?|damaged|dmg)\b'),
+         ('LP', r'\b(light(ly)? ?played|lp|etat (moyen|correct|passable)|moyen etat)\b'),
+         ('PL', r'\b(played|pl|abimee?|usee?|jouee?|pliee?|pliure|heavily)\b'),
+         ('EX', r'\b(excellente?|exc|etat ex|(tres|tb) bon(ne)? etat|tbe|ex nm|nm ex)\b'),
+         ('GD', r'\b(good|gd|bon(ne)? etat|be)\b'),
+         ('NM', r'\b(near ?mint|nm|mint|mt|neuf|neuve|(parfait|superbe|impeccable) etat|etat (parfait|impeccable))\b')]
+
+def etat(titre):
+    """'' : pas une carte française seule, None : état non précisé."""
+    t = unicodedata.normalize('NFD', titre.lower())
+    t = re.sub('[^a-z0-9]+', ' ', ''.join(c for c in t if not unicodedata.combining(c)))
+    return next((e for e, m in ETATS if re.search(m, t)), None)
+
 def fiche(i, version, detail):
     r, q = {'trouve': True, 'id': i, 'prix': None, 'nb': 0, 'dernieres': [], 'gradees': []}, {}
     f = cv(f'cards/{i}')
@@ -128,9 +143,13 @@ def fiche(i, version, detail):
     G = f.get('grades') or []; g = next((g for g in G if g.get('grade') == 'raw'), {})
     r.update(prix=g.get('price'), bas=g.get('price_min'), haut=g.get('price_max'), nb=g.get('nb_sales') or 0, jours=g.get('window_days'), base=g.get('sample_size'), vieux=bool(g.get('is_stale')), dernier=g.get('last_sale_date'),
              gradees=[[y.get('grade_label'), y['price'], y.get('nb_sales')] for y in G if y.get('grade') != 'raw' and y.get('price') and (y.get('nb_sales') or 0) > 2][:6])
-    try: s = cv(f'cards/{i}/sales', grade='raw', limit=6, **q) if r['nb'] and detail else None
+    try: s = cv(f'cards/{i}/sales', grade='raw', limit=50, **q) if r['nb'] and detail else None
     except Pause: s = None  # quota des ventes détaillées atteint : le prix, lui, reste valable
-    r['dernieres'] = [[y['price'], y['sale_date'], y.get('listing_title'), y.get('listing_url'), y.get('source')] for y in (s or {}).get('sales') or []]
+    vues = set()
+    for y in (s or {}).get('sales') or []:
+        t = y.get('listing_title') or ''; c = (plat(t), y['price'])
+        if c in vues: continue  # même annonce remise en vente : une seule fois
+        vues.add(c); r['dernieres'].append([y['price'], y['sale_date'], t, y.get('listing_url'), y.get('source'), etat(t)])
     return r
 
 def tout(nom):
