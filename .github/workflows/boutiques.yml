@@ -1,0 +1,23 @@
+name: Prix des boutiques
+on:
+  schedule:
+    - cron: '20 3 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: boutiques
+jobs:
+  relever:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -u robot/boutiques.py
+      - run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add boutiques.json robot/liste.json
+          git diff --cached --quiet && exit 0
+          git commit -m "Prix des boutiques du $(date +%F)"
+          git pull --rebase
+          git push
