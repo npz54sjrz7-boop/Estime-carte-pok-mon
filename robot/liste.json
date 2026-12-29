@@ -114,7 +114,7 @@
 {"d":"universtcg.fr","n":"universtcg.fr","vu":"2026-12-29","emp":"97d170e1550e","maj":"2026-12-24","c":0},
 {"d":"vegastore.fr","n":"vegastore.fr","vu":"2026-12-29","emp":"f0787d443c79","maj":"2026-12-27","c":1},
 {"d":"warmashop.com","n":"WARMASHOP - L'ANTRE DES JEUX","vu":"2026-12-29","emp":"97d170e1550e","maj":"2026-12-29","c":0},
-{"d":"www.cardshunter.fr","fr":1,"n":"Cards Hunter","vu":"2026-12-29","emp":"51f4cd264e0a","maj":"2026-12-29","c":149},
+{"d":"www.cardshunter.fr","fr":1,"n":"Cards Hunter","vu":"2026-12-29","emp":"51f4cd264e0a","maj":"2026-12-29","c":149,"err":"HTTPError 503"},
 {"d":"www.destocktcg.fr","n":"DestockTCG","vu":"2026-12-29","emp":"97d170e1550e","maj":"2026-12-29","c":0},
 {"d":"www.dracaugames.com","n":"DracauGames","vu":"2026-12-29","emp":"64ba37af6ef4","maj":"2026-12-17","c":22},
 {"d":"www.laguildedescartes.com","n":"La Guilde des Cartes","vu":"2026-12-29","emp":"9bb73a9fb5d3","maj":"2026-12-02","c":0},
