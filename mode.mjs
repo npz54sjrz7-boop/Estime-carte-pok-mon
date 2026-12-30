@@ -29,11 +29,13 @@ export function ouvrir({ el, titre, couv, cartes, poche, apres }) {
   const doux = matchMedia('(prefers-reduced-motion:reduce)'); let L = [], faces = 0, double = false, p = 0, mv = null, fermeture = false;
   // Une face : couverture, intérieur, page de 9 pochettes ou dos. En vue simple, seules les faces de droite comptent.
   const pages = () => Math.ceil(L.length / 9), interieur = () => el('div', null, { className: 'mcint' });
-  function pageDe(n) {
+  // Chaque page n'est dessinée qu'une fois, puis gardée : ses photos ne se rechargent pas quand on tourne
+  const gardees = new Map(), pageDe = n => { let g = gardees.get(n); if (!g) gardees.set(n, g = dessinerPage(n)); return g; };
+  function dessinerPage(n) {
     const g = el('div', null, { className: 'mcfeuille' }), z = L.slice(n * 9, n * 9 + 9);
     for (let i = 0; i < 9; i++) { const q = el('div', null, { className: 'mcpoche' }); if (z[i]) q.append(poche(z[i])); g.append(q); } g.append(el('small', String(n + 1))); return g;
   }
-  const couvF = () => { const c = couverture(el, couv()); c.append(el('span', 'Touche ou glisse pour ouvrir', { className: 'mcaide' })); return c; };
+  let couvN = null; const couvF = () => { if (couvN) return couvN; const c = couvN = couverture(el, couv()); c.append(el('span', 'Touche ou glisse pour ouvrir', { className: 'mcaide' })); return c; };
   // Feuille i : recto à droite, verso à gauche une fois tournée
   const recto = i => i === 0 ? couvF() : double ? pageDe(2 * (i - 1)) : pageDe(i - 1), verso = i => i === 0 || !double ? i === 0 ? interieur() : el('div', null, { className: 'mcfeuille dos' }) : 2 * i - 1 < pages() ? pageDe(2 * i - 1) : interieur();
   const nF = () => 1 + (double ? Math.ceil(pages() / 2) : pages()), max = () => double ? nF() : nF() - 1;
@@ -41,37 +43,43 @@ export function ouvrir({ el, titre, couv, cartes, poche, apres }) {
     const W = scene.clientWidth, H = scene.clientHeight; double = W > 700 && W > H * 1.05; const h = Math.min(H - 16, (W - 28) / (double ? 2 : 1) / .75), w = h * .75;
     livre.style.setProperty('--w', w + 'px'); livre.style.setProperty('--h', h + 'px'); d.classList.toggle('double', double);
   }
-  function rendre() {
-    p = Math.max(0, Math.min(p, max())); d.classList.toggle('ferme', p === 0); livre.querySelectorAll('.mctour').forEach(z => z.remove());
-    G.replaceChildren(...(double && p > 0 ? [verso(p - 1)] : [])); D.replaceChildren(p < nF() ? recto(p) : interieur()); D.classList.toggle('nu', p >= nF());
+  const poserDans = (x, n) => { if (x.childNodes.length !== (n ? 1 : 0) || x.firstChild !== (n || null)) x.replaceChildren(...(n ? [n] : [])); };
+  // Deux images d'écran plus tard, même si la fenêtre est cachée
+  const ensuite = f => { let fait = false; const g = () => { if (!fait) { fait = true; f(); } }; requestAnimationFrame(() => requestAnimationFrame(g)); setTimeout(g, 120); };
+  const nettes = x => Promise.race([Promise.all([...x.querySelectorAll('img')].map(i => i.decode().catch(() => {}))), new Promise(f => setTimeout(f, 300))]);
+  function rendre(garde) {
+    p = Math.max(0, Math.min(p, max())); d.classList.toggle('ferme', p === 0); livre.querySelectorAll('.mctour').forEach(z => { if (z !== garde) z.remove(); });
+    poserDans(G, double && p > 0 ? verso(p - 1) : null); poserDans(D, p < nF() ? recto(p) : interieur()); D.classList.toggle('nu', p >= nF());
     livre.style.setProperty('--x', double && p === 0 ? '-50%' : '0%'); ou.max = max(); ou.value = p; prec.disabled = p === 0; suiv.disabled = p === max();
     const a = double ? 2 * p - 3 : p - 1, n = pages(), v = (double ? [a, a + 1] : [a]).filter(i => i >= 0 && i < n), z = L.slice((v[0] ?? 0) * 9, ((v.at(-1) ?? -1) + 1) * 9), s = [...new Set(z.map(c => c.bloc))];
     dit.textContent = p === 0 ? `${L.length} carte${L.length > 1 ? 's' : ''}, ${n} page${n > 1 ? 's' : ''}` : !v.length ? 'Fin du classeur' : `Page${v.length > 1 ? 's' : ''} ${v.map(i => i + 1).join(' et ')} sur ${n}${s.length ? ' · ' + (s.length > 2 ? s[0] + '…' : s.join(', ')) : ''}`; prevoir();
   }
   // Les images des pages voisines se chargent d'avance, une fois celles à l'écran arrivées
-  let avance = 0; const pretes = new Set();
-  function prevoir() { clearTimeout(avance); avance = setTimeout(() => { if (fermeture) return; const a = double ? 2 * p - 3 : p - 1, k = double ? 2 : 1; for (let i = Math.max(0, a - k); i <= a + 3 * k; i++) if (!pretes.has(i) && i < pages()) { pretes.add(i); pageDe(i); } }, 350); }
-  // La feuille qui tourne : angle de 0 (à droite) à -180 (à gauche). Une page est faite de bandes articulées, elle se courbe ; la couverture reste rigide.
-  const N = 6;
+  let avance = 0;
+  function prevoir() { clearTimeout(avance); avance = setTimeout(() => { if (fermeture) return; const a = double ? 2 * p - 3 : p - 1, k = double ? 2 : 1; for (let i = Math.max(0, a - k); i <= a + 3 * k; i++) if (i < pages()) pageDe(i); for (const i of gardees.keys()) if (Math.abs(i - a) > 10) gardees.delete(i); }, 350); }
+  // La feuille qui tourne : angle de 0 (à droite) à -180 (à gauche). Une page est faite de trois bandes, pliées entre les colonnes de cartes, jamais dessus ; la couverture reste rigide.
+  // Ses faces sont des copies : les vraies pages restent en place dessous et rien ne se recharge.
+  const PLIS = [0, 35.76, 66.24, 100], BORD = 1.5;
   function lever(sens) {
     if (mv || (sens > 0 ? p >= max() : p <= 0)) return null;
-    const i = sens > 0 ? p : p - 1, n = i === 0 ? 1 : N, t = el('div', null, { className: 'mctour' }), R = recto(i), V = verso(i), J = []; t.style.setProperty('--n', n); let dans = t;
-    for (const x of [R, V]) x.querySelectorAll('img').forEach(y => { y.decoding = 'sync'; });
-    for (let j = 0; j < n; j++) { const b = el('div', null, { className: 'mcbande' }), dern = j === n - 1; if (!j) b.style.left = 0; else b.style.left = `calc(var(--w) / ${n})`;
-      for (const [x, k, c] of [[R, j, ''], [V, n - 1 - j, ' v']]) { const f = el('div', null, { className: 'mcface' + c }), v = el('div', null, { className: 'mcvue' }); v.style.left = `calc(var(--w) / ${n} * ${-k})`; v.append(dern ? x : x.cloneNode(true)); f.append(v, el('i', null, { className: 'mcombre' })); b.append(f); } dans.append(b); J.push(b); dans = b; }
-    if (sens > 0) { D.replaceChildren(i + 1 < nF() ? recto(i + 1) : interieur()); if (i === 0) livre.style.setProperty('--x', '0%'); }
-    else { G.replaceChildren(...(double && i > 0 ? [verso(i - 1)] : [])); if (i === 0 && double) livre.style.setProperty('--x', '-50%'); }
-    livre.append(t); mv = { t, J, sens, a: sens > 0 ? 0 : -180 }; angle(mv.a); return mv;
+    const i = sens > 0 ? p : p - 1, X = i === 0 ? [0, 100] : PLIS, n = X.length - 1, t = el('div', null, { className: 'mctour' }), R = recto(i), V = verso(i), J = [], de = v => `calc(var(--w) * ${(v / 100).toFixed(4)})`; let dans = t;
+    for (let j = 0; j < n; j++) { const b = el('div', null, { className: 'mcbande' + (j === n - 1 ? ' bout' : '') }), bout = j === n - 1 ? 0 : BORD; b.style.width = de(X[j + 1] - X[j]); b.style.left = j ? de(X[j] - X[j - 1]) : 0;
+      for (const [x, d0, e, c] of [[R, X[j], BORD, ''], [V, 100 - X[j + 1], bout, ' v']]) { const f = el('div', null, { className: 'mcface' + c }), v = el('div', null, { className: 'mcvue' }); f.style.inset = `0 ${-bout}px 0 ${-BORD}px`; v.style.left = `calc(var(--w) * ${(-d0 / 100).toFixed(4)} + ${e}px)`; const y = x.cloneNode(true); y.querySelectorAll('img').forEach(z => { z.decoding = 'sync'; }); v.append(y); f.append(v, el('i', null, { className: 'mcombre' })); b.append(f); } dans.append(b); J.push(b); dans = b; }
+    const dessous = () => { if (sens > 0) poserDans(D, i + 1 < nF() ? recto(i + 1) : interieur()); else poserDans(G, double && i > 0 ? verso(i - 1) : null); };
+    // La feuille n'apparaît qu'une fois ses photos prêtes ; la page d'en dessous change juste après
+    t.style.opacity = '.001'; livre.append(t); const m = mv = { t, J, sens, a: sens > 0 ? 0 : -180 }; angle(m.a);
+    m.pret = nettes(t).then(() => { if (mv !== m) return; t.style.opacity = ''; if (i === 0 && double) livre.style.setProperty('--x', sens > 0 ? '0%' : '-50%'); return new Promise(f => ensuite(() => { if (mv === m) dessous(); f(); })); });
+    return m;
   }
   function angle(a) {
-    mv.a = a; const s = Math.sin(-a * Math.PI / 180), n = mv.J.length, c = n > 1 ? 34 * s * mv.sens : 0; livre.style.setProperty('--s', s * .6);
+    mv.a = a; const s = Math.sin(-a * Math.PI / 180), n = mv.J.length, c = n > 1 ? 22 * s * mv.sens : 0; livre.style.setProperty('--s', s * .6);
     mv.J.forEach((b, j) => { const z = j ? -2 * c / (n - 1) : a + c, ici = a + c - 2 * c * j / Math.max(1, n - 1); b.style.transform = `rotateY(${z}deg)`; b.style.setProperty('--o', Math.abs(Math.sin(ici * Math.PI / 180)) * .5); });
   }
   function finir(va) {
-    const m = mv, de = m.a, but = (m.sens > 0) === va ? -180 : 0, T = Math.max(180, (m.J.length > 1 ? 780 : 900) * Math.abs(but - de) / 180), lance = de !== 0 && de !== -180, t0 = performance.now(); m.fin = true;
-    const fini = () => { if (mv !== m) return; mv = null; livre.style.setProperty('--s', 0); if (va) p += m.sens; rendre(); if (file) { const s = file; file = 0; tourner(s); } };
-    if (doux.matches) return fini(); setTimeout(fini, T + 200);
-    const pas = () => { if (mv !== m) return; const k = Math.min(1, (performance.now() - t0) / T), e = lance ? 1 - (1 - k) ** 3 : k < .5 ? 4 * k ** 3 : 1 - (2 - 2 * k) ** 3 / 2; angle(de + (but - de) * e); if (k < 1) requestAnimationFrame(pas); else fini(); }; requestAnimationFrame(pas);
+    let t0; const m = mv, de = m.a, but = (m.sens > 0) === va ? -180 : 0, T = Math.max(180, (m.J.length > 1 ? 780 : 900) * Math.abs(but - de) / 180), lance = de !== 0 && de !== -180; m.fin = true;
+    const fini = () => { if (mv !== m) return; mv = null; livre.style.setProperty('--s', 0); if (va) p += m.sens; rendre(m.t); ensuite(() => m.t.remove()); if (file) { const s = file; file = 0; tourner(s); } };
+    if (doux.matches) return fini();
+    const pas = () => { if (mv !== m) return; const k = Math.min(1, (performance.now() - t0) / T), e = lance ? 1 - (1 - k) ** 3 : k < .5 ? 4 * k ** 3 : 1 - (2 - 2 * k) ** 3 / 2; angle(de + (but - de) * e); if (k < 1) requestAnimationFrame(pas); else fini(); }; m.pret.then(() => { if (mv !== m) return; t0 = performance.now(); setTimeout(fini, T + 200); requestAnimationFrame(pas); });
   }
   let file = 0; const tourner = s => { if (mv) { if (mv.fin) file = s; return; } if (lever(s)) finir(true); };
   prec.onclick = () => tourner(-1); suiv.onclick = () => tourner(1); ou.oninput = () => { if (mv) return; p = +ou.value; rendre(); }; x.onclick = () => d.close();
@@ -84,5 +92,5 @@ export function ouvrir({ el, titre, couv, cartes, poche, apres }) {
   const taille = new ResizeObserver(() => { if (!d.open || mv) return; const av = double, n = av ? 2 * p - 2 : p; poser(); if (av !== double && p) p = double ? Math.ceil((n + 1) / 2) : Math.max(1, n); rendre(); });
   d.onclose = () => { taille.disconnect(); fermeture = true; d.remove(); document.documentElement.classList.remove('mcouvert'); apres?.(); };
   document.body.append(d); document.documentElement.classList.add('mcouvert'); d.showModal(); L = cartes(); poser(); rendre(); taille.observe(scene); suiv.focus({ preventScroll: true });
-  return { get ouvert() { return !fermeture; }, maj() { if (fermeture || mv) return; L = cartes(); pretes.clear(); rendre(); } };
+  return { get ouvert() { return !fermeture; }, maj() { if (fermeture || mv) return; L = cartes(); gardees.clear(); couvN = null; rendre(); } };
 }
