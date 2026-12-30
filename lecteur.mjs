@@ -121,8 +121,18 @@ export async function lire(fichier, vif) {
   return lignes;
 }
 
+// Étiquette d'un boîtier : tout le texte du haut de la photo, avec sa place et sa taille (de 0 à 1 dans l'image)
+export async function lireEtiquette(fichier) {
+  const m = await preparer(), im = await createImageBitmap(fichier), k = Math.min(1, 2600 / Math.max(im.width, im.height)); let [c, g] = toile(Math.round(im.width * k), Math.round(im.height * k)); g.drawImage(im, 0, 0, c.width, c.height); im.close?.();
+  const partie = c.height > c.width * 1.15 ? .45 : c.height > c.width * .8 ? .5 : 1, haut = () => zones(m, c, 0, 0, c.width, c.height * partie, 1280); let z = await haut();
+  const pentes = z.filter(q => q.long > 60).map(q => q.pente).sort((a, b) => a - b), angle = Math.atan(pentes[pentes.length >> 1] || 0);
+  if (Math.abs(angle) > .012 && Math.abs(angle) < .45) { const [d, q] = toile(c.width, c.height); q.translate(c.width / 2, c.height / 2); q.rotate(-angle); q.drawImage(c, -c.width / 2, -c.height / 2); c = d; z = await haut(); }
+  const lignes = []; for (const w of z.slice(0, 60)) { const t = await mots(m, c, w); if (t) lignes.push({ texte: t, x: w.x / c.width, y: w.y / c.height, l: w.l / c.width, h: w.h / c.height }); }
+  return lignes;
+}
+
 // Chargé en arrière-plan (Worker) : la caméra et les boutons restent fluides pendant la lecture
 if (!self.document) self.onmessage = async ({ data: { n, image, vif } }) => {
-  try { const lignes = image ? await lire(image, vif) : (await preparer(), []); image?.close?.(); self.postMessage({ n, lignes }); }
+  try { const lignes = image ? await (vif === 'etiquette' ? lireEtiquette(image) : lire(image, vif)) : (await preparer(), []); image?.close?.(); self.postMessage({ n, lignes }); }
   catch (e) { self.postMessage({ n, erreur: e.message }); }
 };

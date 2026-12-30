@@ -1,5 +1,6 @@
 // Onglet « Vraie ? » : scan guidé, comparaisons automatiques, score.
 import { TYPES, SCAN, ETAPES, MESURES, GRADEURS, motif, ancienne, copie, collage, points } from '/controles.mjs';
+import { lireEtiquette, nomSoc } from '/gradeurs.mjs';
 import * as A from '/analyse.mjs';
 import { scanner, possible } from '/scanner.mjs';
 let U, box, S, R = {}, etat = '', erreur = '', choix = null, run = 0; const { round } = Math;
@@ -57,8 +58,8 @@ function bloc(e) {
 function nouvelles(L) { const s = el('section', null, { className: 'vfcop' }); s.append(el('h2', 'Nouvelles copies signalées')); for (const a of L) { const u = el('ul'); s.append(el('p', a.t)); (Array.isArray(a.l) ? a.l : []).filter(x => typeof x === 'string').slice(0, 5).forEach(x => u.append(el('li', x))); s.append(u); } s.append(el('p', 'À vérifier toi-même : ça ne change pas le score.')); return s; }
 function copies(a) { const s = el('section', null, { className: 'vfcop' }), u = el('ul'); s.append(el('h2', 'Attention aux très bonnes copies'), el('p', a.t), el('p', 'Ce qu\'elles ratent encore :')); a.l.forEach(x => u.append(el('li', x))); s.append(u, el('p', 'Un bon dos, une bonne tranche ou le test de la lampe n\'innocentent plus la carte : certaines copies sont collées sur une vraie. Si elle vaut cher, fais-la expertiser.')); return s; }
 function certif() {
-  const s = el('section'), g = S.grad && GRADEURS[S.grad]; s.append(el('h2', 'La photo du certificat')); if (!g) { s.append(el('p', 'Je n\'ai pas reconnu la société sur l\'étiquette. Refais l\'étape de l\'étiquette.')); return s; }
-  const q = S.num.replace(/[^\w-]/g, ''), l = el('a', `Ouvrir le certificat ${S.grad}`, { className: 'vflien', target: '_blank', rel: 'noopener', href: /\/$/.test(g[0]) && q && S.grad !== 'PCA' ? g[0] + encodeURIComponent(q) : g[0] }), b = el('div', null, { className: 'vfs' });
+  const s = el('section'), g = S.grad && GRADEURS[S.grad]; s.append(el('h2', 'La photo du certificat')); if (!g && S.grad) { s.append(el('p', `${nomSoc(S.grad)} : je ne connais pas sa page de vérification. Cherche son site officiel toi-même, sans passer par le QR code.`)); return s; } if (!g) { s.append(el('p', 'Je n\'ai pas reconnu la société sur l\'étiquette. Refais l\'étape de l\'étiquette.')); return s; }
+  const q = S.num.replace(/[^\w-]/g, ''), l = el('a', `Ouvrir le certificat ${nomSoc(S.grad)}`, { className: 'vflien', target: '_blank', rel: 'noopener', href: /\/$/.test(g[0]) && q && S.grad !== 'PCA' ? g[0] + encodeURIComponent(q) : g[0] }), b = el('div', null, { className: 'vfs' });
   for (const [t, v, c] of [['Même carte', 1, 'ok'], ['Différente', 0, 'non']]) { const x = bt(t, c, () => { S.rep.certmarques = { v, txt: v ? 'même carte que sur la photo officielle.' : 'ce n\'est pas la carte de la photo officielle.' }; garder(); const y = scrollY; dessiner(); scrollTo(0, y); }); x.setAttribute('aria-pressed', S.rep.certmarques?.v === v); b.append(x); }
   s.append(el('p', `Ces sites bloquent les robots : c'est la seule chose que tu dois regarder toi-même.${q ? ' Numéro : ' + q + '.' : ''}`), l, el('p', 'Les mêmes petits défauts, le même centrage ?', { className: 'vfqu' }), b); return s;
 }
@@ -169,13 +170,13 @@ async function sachet(im) {
   const fr = /\bFR\b/.test(t), code = /\d{8,}/.test(t.replace(/\s/g, '')); poser('sachet', code && (fr || S.carte?.id !== 'svp-085') ? 1 : null, t.length < 6 ? 'je n\'arrive pas à lire le carton.' : `${code ? 'code-barres lu' : 'code-barres pas lu'}${S.carte?.id === 'svp-085' ? fr ? ', « FR » présent' : ', « FR » pas trouvé : regarde dans l\'onglet du logo de tri' : ''}. Un bon sachet ne prouve pas que la carte est vraie.`);
 }
 async function etiquette(im) {
-  const t = (await U.ocr(await createImageBitmap(im[0]), 'tout').catch(() => [])).map(l => l.texte), brut = t.join(' '); if (!t.length) return poser('etiqcarte', null, 'étiquette illisible.');
-  const g = Object.keys(GRADEURS).find(k => new RegExp('\\b' + k + '\\b', 'i').test(brut)), n = (brut.match(/\d{7,10}/g) || []).pop(); if (g) S.grad = g; if (n) S.num = n; if (!S.carte) return poser('etiqcarte', null, 'carte non reconnue.');
+  const t = (await U.ocr(await createImageBitmap(im[0]), 'tout').catch(() => [])).map(l => l.texte), E = lireEtiquette(await U.ocr(await createImageBitmap(im[0]), 'etiquette').catch(() => []), im[0].height / im[0].width), brut = t.join(' '); if (!t.length) return poser('etiqcarte', null, 'étiquette illisible.');
+  const g = E.so, n = E.ce || (brut.match(/\d{7,10}/g) || []).pop(); if (g) S.grad = g; if (n) S.num = n; if (!S.carte) return poser('etiqcarte', null, 'carte non reconnue.');
   const num = String(S.carte.localId).replace(/^0+/, ''), ok = new RegExp('(#|\\b)0*' + num.replace(/\W/g, '') + '\\b', 'i').test(brut), nom = nu(brut).includes(nu(S.carte.nom.split(' ')[0])); poser('etiqcarte', ok ? 1 : null, ok ? `numéro ${num} ${nom ? 'et nom ' : ''}retrouvé${nom ? 's' : ''} sur l'étiquette.` : `je n'ai pas retrouvé le numéro ${num} sur l'étiquette. Vérifie-le.`);
 }
 function leQR(t) {
   if (!t) return poser('etiqqr', null, 'pas de QR code lisible. Certains anciens boîtiers n\'en ont pas.'); let u; try { u = new URL(t.trim()); } catch {} const site = u && Object.keys(GRADEURS).find(k => GRADEURS[k][1].test(u.hostname.toLowerCase())), num = (t.match(/\d{6,}/g) || []).pop(); R.etiq = [el('p', 'Contenu du QR code : ' + t.slice(0, 160), { className: 'mut vflong' })];
-  if (!site) return poser('etiqqr', 0, 'le QR code ne mène pas au site officiel d\'une société connue. Ne l\'ouvre pas.'); const n = S.num.replace(/\D/g, ''); S.grad = site; if (n && num && n !== num) return poser('etiqqr', .5, `le QR code contient ${num}, j'ai lu ${n} sur l'étiquette. Vérifie ce numéro.`); if (num) S.num = num;
+  if (!site && S.grad && !GRADEURS[S.grad]) return poser('etiqqr', null, `je ne connais pas le site officiel de ${nomSoc(S.grad)} : je ne peux pas juger ce QR code.`); if (!site) return poser('etiqqr', 0, 'le QR code ne mène pas au site officiel d\'une société connue. Ne l\'ouvre pas.'); const n = S.num.replace(/\D/g, ''); S.grad = site; if (n && num && n !== num) return poser('etiqqr', .5, `le QR code contient ${num}, j'ai lu ${n} sur l'étiquette. Vérifie ce numéro.`); if (num) S.num = num;
   const psa = site === 'PSA' && /\/psa\/?$/i.test(u.pathname); poser('etiqqr', psa ? .5 : 1, psa ? 'adresse terminée par « /psa » : des collectionneurs l\'ont vu sur de faux boîtiers en 2026.' : `site officiel ${site}${num ? ', numéro ' + num : ''}.`);
 }
 // Deux images superposées, un curseur pour passer de ta carte à la référence

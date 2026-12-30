@@ -99,10 +99,7 @@ export function motif(id) {
 export const points = c => !!c?.variants?.holo && !c.variants.reverse && (/^(base|gym|neo|ecard|si1|lc|dp|pl|hgss|col|ex([1-9]|10|12|14|16)-|pop[1-4]-)/.test(c.id) || /^ex13-10[34]$/.test(c.id)) && !/^(ex5-(9[0-9])|ex6-11[4-6]|ex14-[24]$)/.test(c.id);
 export const ancienne = id => /^(base|gym|neo|ecard|lc|si1|wp)/.test(id || '');
 
-export const GRADEURS = {
-  PSA: ['https://www.psacard.com/cert/', /(^|\.)psacard\.com$/], CGC: ['https://www.cgccards.com/certlookup/', /(^|\.)(cgccards|cgcgrading|cgccomics)\.com$/], BGS: ['https://www.beckett.com/grading/card-lookup', /(^|\.)beckett\.com$/],
-  PCA: ['https://www.pcagrade.com/', /(^|\.)pcagrade\.com$/], CollectAura: ['https://www.collectaura.com/en/pages/check-the-authenticity-of-a-card', /(^|\.)collectaura\.com$/], CCC: ['https://cccgrading.com/en/ccc-card-verification', /(^|\.)cccgrading\.com$/],
-  SGC: ['https://gosgc.com/cert-code-lookup', /(^|\.)(gosgc|sgccard)\.com$/], TAG: ['https://my.taggrading.com/card/', /(^|\.)taggrading\.com$/], ACE: ['https://acegrading.com/cert/', /(^|\.)acegrading\.com$/] };
+export { GRADEURS } from './gradeurs.mjs';
 
 export const PRISES = [
   { id: 'recto', t: 'Recto, bien à plat', ou: C, com: 'Table unie, lumière de côté, sans flash. La carte remplit presque la photo.' },

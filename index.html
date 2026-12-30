@@ -912,7 +912,7 @@ async function ocr(image,vif){
     reader.onerror=()=>{reader=null;for(const p of ocrWait.values())p[1](Error('lecteur'));ocrWait.clear()};
   }catch{reader=null}
   if(reader)return new Promise((ok,ko)=>{const n=++ocrN;ocrWait.set(n,[ok,ko]);reader.postMessage({n,image,vif},image?[image]:[])});
-  const m=await import('/lecteur.mjs');return image?m.lire(image,vif):(await m.preparer(),[]);
+  const m=await import('/lecteur.mjs');return image?(vif==='etiquette'?m.lireEtiquette(image):m.lire(image,vif)):(await m.preparer(),[]);
 }
 // Recherche par image dans tout le catalogue ; renvoie [] si elle n'est pas disponible
 let eye=null,eyeN=0;const eyeWait=new Map();
