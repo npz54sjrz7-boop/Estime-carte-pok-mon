@@ -43,7 +43,7 @@ function series(U, ix, t) {
 }
 // Ce que tu tapes devient une courte liste de classeurs possibles, le plus probable d'abord
 async function lire1(U, ix, t) {
-  const R = series(U, ix, t).slice(0, 4).map(s => ({ nom: s.nom, pk: 'set:' + s.id, nb: s.nb, serie: 1, cout: s.cout })), q = net(t), noms = new Set([t]);
+  const PR = (await lireBlocs().catch(() => null))?.promos || {}, R = series(U, ix, t).slice(0, 4).map(s => ({ nom: s.nom, pk: 'set:' + s.id, nb: s.nb + (PR[s.id]?.length || 0), serie: 1, cout: s.cout })), q = net(t), noms = new Set([t]);
   // Début de nom : « drac » propose Dracaufeu, Dracolosse…
   if (/^[a-z]{3,}$/.test(q)) { const N = new Map(); for (const x of ix.cards) if (x.name.length === 1 && x.name[0].startsWith(q) && x.name[0] !== q) N.set(x.name[0], (N.get(x.name[0]) || 0) + 1); [...N].sort((a, b) => b[1] - a[1]).slice(0, 3).forEach(([n]) => noms.add(n)); }
   for (const [i, r] of (await Promise.all([...noms].map(n => nommer(U, ix, n)))).entries()) if (r?.L.length && !R.some(x => x.pk === r.nom)) R.push({ nom: r.nom, pk: r.nom, nb: new Set(r.L.map(x => x.c.id)).size, cout: i ? .5 + i / 10 : r.fautes ? .4 + r.fautes * .7 : -.01 });
@@ -63,7 +63,7 @@ const MOTIFS = { pokeball: 'Poké Ball', masterball: 'Master Ball', energy: 'Én
 const REFLETS = { cosmos: 'Holo Cosmos', 'cracked-ice': 'Holo Cracked Ice', galaxy: 'Holo Galaxie', tinsel: 'Holo Guirlande' };
 const DOUTE = 'Version signalée dans le catalogue, sans preuve d\'une impression en français. Tu peux la retirer du classeur.';
 // Tampons : libellé, puis petite série où les ranger. Sans série, la carte reste à côté de son visuel.
-const TAMPONS = { 'player-rewards-program': ['Tampon Play! Pokémon', 'Play! Pokémon'], snowflake: ['Tampon flocon', 'Calendriers de l\'Avent'], 'countdown-calendar': ['Tampon calendrier', 'Calendriers de l\'Avent'], 'poke-ball-league': ['Tampon Ligue Poké Ball', 'Ligue Pokémon'], 'great-ball-league': ['Tampon Ligue Super Ball', 'Ligue Pokémon'], 'ultra-ball-league': ['Tampon Ligue Hyper Ball', 'Ligue Pokémon'], 'master-ball-league': ['Tampon Ligue Master Ball', 'Ligue Pokémon'], 'professor-program': ['Tampon Programme Professeur', 'Programme Professeur'], 'pre-release': ['Tampon Avant-première', 'Avant-premières'], winner: ['Tampon Winner', 'Championnats'], 'regional-championships': ['Championnats régionaux', 'Championnats'], 'national-championships': ['Championnats nationaux', 'Championnats'], 'international-championship-europe': ['Championnat international, Europe', 'Championnats'], 'pokemon-day': ['Tampon Journée Pokémon'], 'pokemon-together': ['Tampon Pokémon Ensemble'], horizons: ['Tampon Horizons'], 'toys-r-us': ['Tampon Toys "R" Us'] };
+const TAMPONS = { 'set-logo': ['Tampon de la série'], 'player-rewards-program': ['Tampon Play! Pokémon', 'Play! Pokémon'], snowflake: ['Tampon flocon', 'Calendriers de l\'Avent'], 'countdown-calendar': ['Tampon calendrier', 'Calendriers de l\'Avent'], 'poke-ball-league': ['Tampon Ligue Poké Ball', 'Ligue Pokémon'], 'great-ball-league': ['Tampon Ligue Super Ball', 'Ligue Pokémon'], 'ultra-ball-league': ['Tampon Ligue Hyper Ball', 'Ligue Pokémon'], 'master-ball-league': ['Tampon Ligue Master Ball', 'Ligue Pokémon'], 'professor-program': ['Tampon Programme Professeur', 'Programme Professeur'], 'pre-release': ['Tampon Avant-première', 'Avant-premières'], winner: ['Tampon Winner', 'Championnats'], 'regional-championships': ['Championnats régionaux', 'Championnats'], 'national-championships': ['Championnats nationaux', 'Championnats'], 'international-championship-europe': ['Championnat international, Europe', 'Championnats'], 'pokemon-day': ['Tampon Journée Pokémon'], 'pokemon-together': ['Tampon Pokémon Ensemble'], horizons: ['Tampon Horizons'], 'toys-r-us': ['Tampon Toys "R" Us'] };
 const SERIES = ['Championnats', 'Play! Pokémon', 'Ligue Pokémon', 'Programme Professeur', 'Avant-premières', 'Calendriers de l\'Avent', 'Grand format'];
 const tampon = t => TAMPONS[t] || (/^worlds-20\d\d$/.test(t) ? ['Championnats du Monde ' + t.slice(7), 'Championnats'] : null);
 // Les versions d'une carte, en mots courts : n normale, h holo, r reverse, e1 édition 1, sinon le motif ou le tampon
@@ -73,7 +73,7 @@ export function codes(id, V) {
     const st = v.stamp || [], foil = v.foil === 'gold' || v.foil === 'rainbow' ? null : v.foil;
     if (v.size === 'jumbo') T.add('jumbo');
     else if (st.includes('1st-edition')) T.add('e1');
-    else if (st.length && !(v.type === 'reverse' && st.length === 1 && st[0] === 'set-logo' && /^(ex|dp)\d/.test(id))) { if (st.length === 1 && tampon(st[0])) T.add(st[0]); }
+    else if (st.length && !(v.type === 'reverse' && st.length === 1 && st[0] === 'set-logo' && /^(ex|dp)\d/.test(id))) { if (st.length === 1 && tampon(st[0]) && !(st[0] === 'set-logo' && /^(ex|dp)\d/.test(id))) T.add(st[0]); }
     else if (foil === 'league') T.add('ligue'); else if (foil === 'player-reward') T.add('player-rewards-program');
     else if (foil && !(ex && foil === 'energy')) { if (MOTIFS[foil] || REFLETS[foil]) T.add(foil); }
     else T.add({ normal: 'n', holo: 'h' }[v.type] || (v.type === 'reverse' ? 'r' : 'n'));
@@ -94,13 +94,15 @@ async function fabriquer(U, noms) {
   await Promise.all(noms.split(', ').map(async n => {
     if (!n.startsWith('set:')) { for (const x of (await nommer(U, ix, n))?.L || []) if (!vus.has(x.c.id)) vus.set(x.c.id, { x }); return; }
     const s = n.slice(4), L = ix.cards.filter(x => mere(x.sid) === s); for (const x of L) vus.set(x.c.id, { x, serie: 1 });
+    // Promos françaises vendues avec la série : coffrets, tripacks, Stratégies et Combats
+    const P = new Set(B.promos?.[s]), t = L.find(x => x.sid === s)?.setName; if (t) for (const x of ix.cards) if (P.has(x.c.id) && !vus.has(x.c.id)) vus.set(x.c.id, { x, serie: t + ' : promos' });
   }));
   const V = [...vus.values()], vers = await versions([...vus.keys()]), neufs = [...new Set(V.map(({ x }) => x.sid).filter(s => !B.series[s] && s !== 'np'))];
   await Promise.all(neufs.map(async s => { const d = await api('sets/' + s); B.series[s] = [d.serie.id, d.releaseDate || '9999']; B.blocs[d.serie.id] ??= [d.serie.name, d.releaseDate || '9999']; }));
   // Une ligne par carte : identifiant, numéro, nom, image, série, nom de série, nombre officiel, bloc, versions, classeur de série
   const l = V.filter(({ x }) => B.series[x.sid] && B.series[x.sid][0] !== 'tcgp').map(o => { const [bloc, date] = B.series[o.x.sid]; return { ...o, bloc, date }; })
     .sort((a, b) => (B.blocs[b.bloc][1] || '').localeCompare(B.blocs[a.bloc][1] || '') || b.date.localeCompare(a.date) || a.x.sid.localeCompare(b.x.sid) || a.x.c.localId.localeCompare(b.x.c.localId, 'fr', { numeric: true }))
-    .map(({ x, bloc, serie }) => [x.c.id, x.c.localId, x.c.name, x.c.image || '', x.sid, x.setName, x.off || 0, B.blocs[bloc][0], vers.get(x.c.id) || '', serie ? 1 : 0]);
+    .map(({ x, bloc, serie }) => [x.c.id, x.c.localId, x.c.name, x.c.image || '', x.sid, x.setName, x.off || 0, B.blocs[bloc][0], vers.get(x.c.id) || '', serie || 0, !x.c.image && B.images?.[x.c.id] || '']);
   let ty = ''; const p = l.find(r => !r[9]); if (p) try { ty = (await api('cards/' + encodeURIComponent(p[0]))).types?.[0] || ''; } catch {}
   return { l, ty };
 }
@@ -108,13 +110,13 @@ const FIN = /^(Collection McDonald|POP|Kits du dresseur|Autre)/;
 const PROMO = { svp: 'Promo SV', mep: 'Promo ME', basep: 'Promo Wizards' };
 export async function prefait(U, cl, noms) {
   if (!memo.has(noms)) memo.set(noms, (async () => {
-    const g = garde(noms); if (g?.v === 3 && g.l?.length && Date.now() - g.d < 7 * JOUR) return g.l;
-    try { const z = await fabriquer(U, noms); if (z.l.length) { try { localStorage.setItem('pk-pre:' + noms, JSON.stringify({ v: 3, d: Date.now(), ...z })); } catch {} return z.l; } throw Error('vide'); } catch (e) { if (g?.l?.length) return g.l; memo.delete(noms); throw e; }
+    const g = garde(noms); if (g?.v === 4 && g.l?.length && Date.now() - g.d < 7 * JOUR) return g.l;
+    try { const z = await fabriquer(U, noms); if (z.l.length) { try { localStorage.setItem('pk-pre:' + noms, JSON.stringify({ v: 4, d: Date.now(), ...z })); } catch {} return z.l; } throw Error('vide'); } catch (e) { if (g?.l?.length) return g.l; memo.delete(noms); throw e; }
   })());
-  const S = new Map(), F = new Map(SERIES.map(t => [t, []])); for (const [id, num, n, im, sid, s, off, bloc, vers, serie] of await memo.get(noms)) {
-    const pro = /p$/.test(sid) && !/^pop/.test(sid), t = serie ? s : pro && !FIN.test(bloc) ? bloc + ' : promos' : bloc; if (!S.has(t)) S.set(t, []);
-    const c = { k: cleDe(cl, id), n, s: PROMO[sid] || s, num, id, q: U.etiquette(num, sid, off), pv: 1, pre: 1, ref: { id, localId: num, ...(im ? { image: im } : {}) }, ...(!im && pro ? { o: 'Promo sans image française dans le catalogue : elle n\'a peut-être pas été imprimée en français. Tu peux la retirer du classeur.' } : {}), ...(serie ? { mst: 1 } : {}) }; S.get(t).push(c);
-    const T = vers === 1 ? ['r'] : String(vers || '').split(' ').filter(Boolean), de = t => T.includes(t), Z = [];
+  const bases = new Set(), S = new Map(), F = new Map(SERIES.map(t => [t, []])); for (const [id, num, n, im, sid, s, off, bloc, vers, serie, pk] of await memo.get(noms)) {
+    const pro = /p$/.test(sid) && !/^pop/.test(sid), fr = pk ? `https://www.pokepedia.fr/images/thumb/${pk}.png/330px-${pk.slice(5)}.png` : '', t = serie ? serie === 1 ? s : serie : pro && !FIN.test(bloc) ? bloc + ' : promos' : bloc; if (serie && serie !== 1) bases.add(serie.slice(0, -9)); if (!S.has(t)) S.set(t, []);
+    const c = { k: cleDe(cl, id), n, s: PROMO[sid] || s, num, id, q: U.etiquette(num, sid, off), pv: 1, pre: 1, ref: { id, localId: num, ...(im ? { image: im } : {}) }, ...(fr ? { img: fr } : {}), ...(!im && !fr && pro ? { o: 'Promo sans image française dans le catalogue : elle n\'a peut-être pas été imprimée en français. Tu peux la retirer du classeur.' } : {}), ...(serie ? { mst: 1 } : {}) }; S.get(t).push(c);
+    const T = vers === 1 ? ['r'] : String(vers || '').split(' ').filter(Boolean), de = t => T.includes(t), Z = []; if (pro && de('set-logo') && !de('n') && !de('h')) { T.splice(T.indexOf('set-logo'), 1); c.b = 'Tampon'; c.v = 'Tampon de la série'; }
     const plus = (cle, v, o, fin) => Z.push([{ ...c, o: undefined, pv: 0, ...o, k: c.k + '~' + cle, v, h: id + '!' + cle }, fin]);
     if (de('n') && de('h')) plus('h', 'Holo', {}); if (de('e1')) plus('e1', 'Édition 1', { b: 'Édition 1' }); if (de('r')) plus('r', 'Reverse', { pv: 2, fx: 'rev' });
     for (const m in MOTIFS) if (de(m)) plus(m, 'Reverse ' + MOTIFS[m], { pv: 2, b: MOTIFS[m], fx: m === 'energy' ? 'nrj' : 'ball', cv: 'reverse_' + m.replace('team-', '') });
@@ -125,6 +127,6 @@ export async function prefait(U, cl, noms) {
     if (Z.some(([, fin]) => !fin)) c.v = de('e1') ? 'Illimitée' : de('n') ? 'Normale' : de('h') ? 'Holo' : 'Normale ou holo'; if (Z.length) c.vx = 1;
     for (const [x, fin] of Z) (fin ? F.get(fin) : S.get(t)).push(x);
   }
-  const L = [...S]; return [...L.filter(([t]) => !FIN.test(t)), ...L.filter(([t]) => FIN.test(t)), ...[...F].filter(([, c]) => c.length)].map(([t, c], i) => ({ id: 'b' + i, t, c }));
+  const L = [...S], fp = ([t]) => / : promos$/.test(t) && bases.has(t.slice(0, -9)); return [...L.filter(z => !FIN.test(z[0]) && !fp(z)), ...L.filter(fp), ...L.filter(([t]) => FIN.test(t)), ...[...F].filter(([, c]) => c.length)].map(([t, c], i) => ({ id: 'b' + i, t, c }));
 }
 export const oublier = noms => { memo.delete(noms); try { localStorage.removeItem('pk-pre:' + noms); } catch {} };

@@ -182,7 +182,7 @@ export async function monter(b, outils) {
 // Classeurs, cartes gradées, objets scellés
 function onglets() {
   const f = el('div', null, { className: 'clfiltre gsnav', role: 'group' }), q = t => col.o.filter(x => x.k[0] === t).length; f.setAttribute('aria-label', 'Ma collection');
-  for (const [k, n] of [['', 'Classeurs'], ['g', 'Gradées'], ['s', 'Scellé']]) { const x = bt(k && q(k) ? `${n} (${q(k)})` : n, '', () => { rub = k; dessiner(); }); x.setAttribute('aria-pressed', rub === k); f.append(x); } return f;
+  for (const [k, n] of [['', 'Classeurs'], ['g', 'Gradées'], ['s', 'Scellé']]) { const x = bt(k && q(k) ? `${n} (${q(k)})` : n, '', () => { rub = k; dessiner(); }); x.setAttribute('aria-pressed', rub === k); f.append(x); } U.glisser?.(f, 'rub'); return f;
 }
 // Valeur de tout ce que tu as. Une même carte cochée dans deux classeurs ne compte qu'une fois.
 function ensemble() {
@@ -198,7 +198,7 @@ function dessiner() {
   const T = cartes(), n = T.filter(etat).length, b = T.filter(basse).length, F = { tout: () => true, manque: c => !etat(c), ai: etat, mieux: basse }; chiffres = new Map();
   const t = el('section', null, { className: 'cltete' }), g = el('div', null, { className: 'clchiffre' }), bar = el('div', null, { className: 'clbar' }), i = el('i'); i.style.width = (T.length ? 100 * n / T.length : 0) + '%'; bar.append(i);
   g.append(el('strong', String(n)), el('span', `sur ${pl(T.length, 'carte')}`)); const f = el('div', null, { className: 'clfiltre', role: 'group' }); f.setAttribute('aria-label', 'Cartes affichées');
-  for (const [k, nom, q] of [['tout', 'Toutes', T.length], ['manque', 'À trouver', T.length - n], ['ai', 'J\'ai', n], ['mieux', 'À améliorer', b]]) { const x = bt(null, '', () => { tri = k; dessiner(); }); x.append(el('span', nom), el('b', String(q))); x.setAttribute('aria-pressed', tri === k); f.append(x); }
+  for (const [k, nom, q] of [['tout', 'Toutes', T.length], ['manque', 'À trouver', T.length - n], ['ai', 'J\'ai', n], ['mieux', 'À améliorer', b]]) { const x = bt(null, '', () => { tri = k; dessiner(); }); x.append(el('span', nom), el('b', String(q))); x.setAttribute('aria-pressed', tri === k); f.append(x); } U.glisser?.(f, 'tri');
   const v = el('div', null, { className: 'clvals' }); tete = { i: el('p', '', { className: 'clinfo', role: 'status' }) };
   for (const [k, nom] of [['a', 'Ma collection'], ['m', 'Ce qui me manque']]) { const d = el('div'); d.append(el('span', nom), tete[k] = el('strong'), tete[k + 'n'] = el('small')); v.append(d); }
   const h0 = el('div', null, { className: 'clnom' }), plus = bt('•••', 'clplus', options), duo = el('div', null, { className: 'clduo' }); plus.setAttribute('aria-label', 'Options du classeur'); h0.append(el('h2', nomDe(cl)), plus);
@@ -282,7 +282,7 @@ function fiche(c) {
   const avant = etat(c); let choix = avant;
   const g = el('div', null, { className: 'cletats', role: 'group' }); g.setAttribute('aria-label', 'État de ma carte'); let d;
   const ok = bt('', 'main', () => { col.e[c.k] = choix; garder(); d.close(); maj(c); }), marquer = () => { [...g.children].forEach(b => b.setAttribute('aria-pressed', b.dataset.e === choix)); ok.disabled = !choix || choix === avant; ok.textContent = !choix ? 'Choisis son état' : !avant ? 'Ajouter à ma collection' : 'Enregistrer cet état'; ok.hidden = !!avant && choix === avant; };
-  for (const [k, nom] of Object.entries(U.CONDS)) { const b = bt(nom, '', () => { choix = k; marquer(); voir(); }); b.dataset.e = k; g.append(b); } marquer();
+  for (const [k, nom] of Object.entries(U.CONDS)) { const b = bt(nom, '', () => { choix = k; marquer(); voir(); }); b.dataset.e = k; g.append(b); } marquer(); U.glisser?.(g);
   const v = visuel(c, true); v.classList.add('grand');
   const pv = el('strong', '', { className: 'clpv' }), note = el('p', '', { className: 'mut' }), L = el('div', null, { className: 'clliens' }), cm = el('a', 'Cardmarket', { target: '_blank', rel: 'noopener' }), eb = el('a', 'eBay : ventes réussies', { target: '_blank', rel: 'noopener' }); L.append(cm, eb);
   const voir = () => { V.hidden = !(vente(c)?.i && vente(c).n > 0); const x = prix(c, choix), m = col.m[c.k], q = cote(c), r = q && repere(c, q), l = liens(c, choix); cm.href = l.cm; eb.href = l.sold; pv.textContent = x ? U.eur(x.p) : attend(c) && !panne ? 'Recherche de la cote…' : 'Sans prix';
