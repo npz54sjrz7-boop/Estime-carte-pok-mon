@@ -35,7 +35,7 @@ export function noter(type, x, rep) {
   if (score == null) { ton = 'vide'; titre = 'À toi de jouer'; }
   else {
     // On tranche toujours, sauf si presque rien n'a pu être comparé
-    const faux = score < 50, sur = faux ? 100 - score : score, quoi = !faux ? 'vraie' : pire[0] === 'B' ? 'boîtier faux' : pire[0] === 'C' ? 'pas la carte du certificat' : 'fausse';
+    const faux = score < 50, sur = faux ? 100 - score : score, quoi = !faux ? 'authentique' : pire[0] === 'B' ? 'un faux slab' : pire[0] === 'C' ? 'pas la carte du certificat' : 'une contrefaçon';
     if (couv < 35 && !doutes.length) { ton = 'vide'; titre = 'Pas assez d\'images pour trancher'; }
     else { ton = faux ? 'faux' : score >= 70 ? 'vrai' : 'doute'; titre = (sur >= 85 ? 'Très probablement ' : sur >= 70 ? 'Probablement ' : 'Plutôt ') + quoi; }
   }

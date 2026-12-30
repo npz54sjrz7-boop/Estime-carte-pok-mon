@@ -1,15 +1,15 @@
 // Protocole d'authenticité : tous les points de contrôle, étape par étape.
 // Sources et limites : voir « reports/Authenticité des cartes Pokémon.md ». Les coefficients sont un jugement, pas une statistique.
 export const TYPES = [
-  ['nue', 'Carte nue', 'Le contrôle le plus complet'],
-  ['scellee', 'Sous emballage', 'Promo dans son petit sachet scellé'],
+  ['nue', 'Carte loose', 'Le contrôle le plus complet'],
+  ['scellee', 'Carte scellée', 'Promo encore dans son sachet scellé'],
   ['gradee', 'Carte gradée', 'PSA, CGC, BGS, PCA…']
 ];
 // Score maximal possible selon ce qu'on peut réellement voir
 export const MAX = { nue: 90, scellee: 75, gradee: 85 };
 export const AXES = {
-  carte: { A: 'Carte d\'origine', M: 'Carte non modifiée' },
-  gradee: { A: 'Carte', B: 'Boîtier et étiquette', C: 'Bien la carte du certificat' } };
+  carte: { A: 'Carte authentique', M: 'Carte non altérée' },
+  gradee: { A: 'Carte', B: 'Slab et étiquette', C: 'Bien la carte du certificat' } };
 export const groupe = t => t === 'gradee' ? 'gradee' : 'carte';
 // Ce qu'une famille complète et sans anomalie peut apporter. Les contrôles d'une même famille se ressemblent : ils ne comptent pas comme des preuves séparées.
 export const FAMILLES = { identite: .4, textes: .3, dos: .4, encre: 1.2, reflets: 1.7, matiere: 1.3, origine: .4, modif: 3, etiquette: 1.3, boitier: 1.4, certificat: 2.8 };
@@ -48,11 +48,11 @@ export const ETAPES = [
     { id: 'empreinte', t: 'Points holo différents des scans connus', ou: C, f: 'reflets', c: 4, gd: 30, si: x => x.points, com: 'Chaque vraie carte holo a ses propres points.', ok: 'Points propres à ta carte.', ko: 'Les mêmes points qu\'un scan publié en ligne.' },
     { id: 'accord', t: 'Avant et dos aussi vifs l\'un que l\'autre', ou: N, f: 'reflets', c: 2, gd: 70, com: 'Une carte vieillit des deux côtés.', ok: 'Même vivacité.', ko: 'Avant très vif, dos terni.' },
     { id: 'motif', t: 'Le bon motif holo', ou: C, f: 'reflets', c: 4, si: x => x.brillante !== false, com: x => x.motif || 'Compare le motif avec une photo de la même carte.', ok: 'Motif de la bonne époque, à la bonne taille.', ko: 'Motif d\'une autre époque, étoiles ou points trop gros.', piege: 'Les promos et les tirages japonais ont souvent un autre motif.' },
-    { id: 'zone', t: 'Le brillant est au bon endroit', ou: C, f: 'reflets', c: 5, ess: 1, com: 'Holo : l\'illustration brille. Reverse : tout sauf l\'illustration. Normale : rien ne brille.', ok: 'Conforme à la version.', ko: 'Une carte commune qui brille partout.', piege: 'Les reverses de 2004 à 2007 brillent derrière le Pokémon.' },
+    { id: 'zone', t: 'L\'holo est au bon endroit', ou: C, f: 'reflets', c: 5, ess: 1, com: 'Holo : l\'illustration brille. Reverse : tout sauf l\'illustration. Normale : rien ne brille.', ok: 'Conforme à la version.', ko: 'Une carte commune qui brille partout.', piege: 'Les reverses de 2004 à 2007 brillent derrière le Pokémon.' },
     { id: 'relief', t: 'Relief en lumière rasante', ou: N, f: 'reflets', c: 4, si: x => x.texturee, com: 'Dans le noir, éclaire la carte presque à plat, sur le côté.', ok: 'Fines rainures qu\'on voit et qu\'on sent à l\'ongle, sans gratter.', ko: 'Surface lisse, ou texture seulement imprimée.', piege: 'De vraies cartes sont sorties d\'usine sans relief.' }] },
   { nom: 'Matière et format', cle: 'matiere', l: [
     { id: 'taille', t: 'Taille 63 × 88 mm', ou: N, f: 'matiere', c: 4, photo: 'dos', com: 'Pose la carte sur une vraie : elles doivent se recouvrir.', ok: 'Même taille, mêmes coins arrondis.', ko: 'Plus d\'un demi-millimètre d\'écart.', piege: 'Les cartes jumbo sont vraies. Une carte plus petite peut aussi être une vraie carte recoupée.' },
-    { id: 'epais', t: 'Épaisseur', ou: N, f: 'matiere', c: 6, gd: 25, com: 'Tranche contre tranche avec une vraie carte.', ok: 'Même épaisseur.', ko: 'Nettement plus épaisse.', piege: 'Retire les pochettes.' },
+    { id: 'epais', t: 'Épaisseur', ou: N, f: 'matiere', c: 6, gd: 25, com: 'Tranche contre tranche avec une vraie carte.', ok: 'Même épaisseur.', ko: 'Nettement plus épaisse.', piege: 'Sors la carte de sa sleeve.' },
     { id: 'couche', t: 'Pas de recto collé', ou: N, f: 'matiere', c: 5, gd: 40, com: 'Regarde la tranche de très près.', ok: 'Un seul trait sombre, au milieu.', ko: 'Couche en plus, ou trait sombre décalé.', piege: 'Une vraie carte mouillée peut aussi se décoller.' },
     { id: 'tranche', t: 'Tranche', ou: N, f: 'matiere', c: 3, photo: 'tranche', com: 'Regarde l\'épaisseur de profil, près d\'une vraie.', ok: 'Fin trait sombre au milieu, même épaisseur.', ko: 'Tranche toute blanche, deux couches, film plastique.', piege: 'L\'usure blanchit la tranche. Certains faux ont aussi un cœur sombre.' },
     { id: 'lumiere', t: 'Lumière à travers', ou: N, f: 'matiere', c: 2, photo: 'lumiere', com: 'Place une lampe derrière ta carte et une vraie, en même temps.', ok: 'Même quantité de lumière.', ko: 'La lampe traverse nettement plus.', piege: 'De vieilles cartes et des japonaises laissent passer la lumière. Beaucoup de faux récents réussissent ce test.' },
@@ -60,28 +60,28 @@ export const ETAPES = [
     { id: 'uv', t: 'Lampe UV (si tu en as une)', ou: N, f: 'matiere', c: 2, com: 'Compare avec une vraie de la même série.', ok: 'Même réaction.', ko: 'La carte s\'illumine ou paraît délavée.', piege: 'La réaction change selon les séries.' }] },
   { nom: 'Sachet', cle: 'sachet', l: [
     { id: 'sachet', t: 'Carton au dos du sachet', ou: 'scellee', f: 'origine', c: 2, com: 'Lis le carton blanc derrière la carte.', ok: 'Code-barres et mentions lisibles.', ko: 'Mentions absentes ou mal imprimées.' }] },
-  { nom: 'Vraie carte modifiée', cle: 'modif', ax: 'M', l: [
-    { id: 'tampon', t: 'Tampon Édition 1', ou: N, f: 'modif', c: 5, g: 15, si: x => x.ancienne, com: 'À la loupe et en lumière rasante. Sans tampon, choisis « Conforme ».', ok: 'Encre dans la carte, plate et propre.', ko: 'Encre en relief, éclaboussures, brillance différente.', piege: 'En français, un tampon fin et une ombre autour du cadre sont normaux : « tampon + ombre = faux » est faux pour tes cartes.' },
-    { id: 'rogne', t: 'Bords recoupés', ou: N, f: 'modif', c: 4, g: 25, com: 'Compare la taille et les 4 coins avec une vraie.', ok: 'Bords droits, coins réguliers.', ko: 'Bord ondulé, coin plus pointu, carte plus petite.' },
-    { id: 'recolle', t: 'Dos ou film recollé', ou: N, f: 'modif', c: 4, g: 10, com: 'Suis les 4 tranches de profil.', ok: 'Une seule épaisseur.', ko: 'Ligne de colle, double épaisseur, film qui se soulève.' },
-    { id: 'recoloree', t: 'Encre ou vernis ajoutés', ou: N, f: 'modif', c: 3, g: 25, com: 'Incline sous la lampe, regarde les bords et les coins.', ok: 'Brillance égale partout.', ko: 'Taches mates, feutre dans les coins, copyright à moitié effacé.' }] },
+  { nom: 'Carte altérée', cle: 'modif', ax: 'M', l: [
+    { id: 'tampon', t: 'Stamp Édition 1', ou: N, f: 'modif', c: 5, g: 15, si: x => x.ancienne, com: 'À la loupe et en lumière rasante. Sans stamp, choisis « Conforme ».', ok: 'Encre dans la carte, plate et propre.', ko: 'Encre en relief, éclaboussures, brillance différente.', piege: 'En français, un stamp fin et une ombre autour du cadre sont normaux : « stamp + ombre = faux » est faux pour tes cartes.' },
+    { id: 'rogne', t: 'Carte trimmée (bords recoupés)', ou: N, f: 'modif', c: 4, g: 25, com: 'Compare la taille et les 4 coins avec une vraie.', ok: 'Bords droits, coins réguliers.', ko: 'Bord ondulé, coin plus pointu, carte plus petite.' },
+    { id: 'recolle', t: 'Carte recollée (rebacking)', ou: N, f: 'modif', c: 4, g: 10, com: 'Suis les 4 tranches de profil.', ok: 'Une seule épaisseur.', ko: 'Ligne de colle, double épaisseur, film qui se soulève.' },
+    { id: 'recoloree', t: 'Carte recolorée ou vernie', ou: N, f: 'modif', c: 3, g: 25, com: 'Incline sous la lampe, regarde les bords et les coins.', ok: 'Brillance égale partout.', ko: 'Taches mates, feutre dans les coins, copyright à moitié effacé.' }] },
   { nom: 'Certificat', cle: 'certif', ax: 'C', l: [
     { id: 'certnum', t: 'Numéro trouvé sur le site officiel', ou: G, f: 'certificat', c: 3, g: 10, ess: 1, com: 'Ouvre le site avec le bouton ci-dessous et tape le numéro toi-même.', ok: 'Numéro trouvé.', ko: 'Numéro inconnu ou annulé.', piege: 'Un numéro valide ne prouve rien : les faussaires copient de vrais numéros.' },
     { id: 'certinfo', t: 'Toutes les infos correspondent', ou: G, f: 'certificat', c: 4, g: 10, com: 'Nom, série, numéro, langue, version et note.', ok: 'Identiques.', ko: 'Une différence, même petite.' },
-    { id: 'certmarques', t: 'Mêmes petits défauts que la photo officielle', ou: G, f: 'certificat', c: 5, g: 6, ess: 1, com: 'Compare points, rayures, position du motif holo.', ok: 'Les mêmes marques au même endroit.', ko: 'Marques différentes : ce n\'est pas la même carte.', piege: 'Ne confonds pas avec les rayures du boîtier. PSA n\'a pas de photo pour tous les anciens numéros.' },
+    { id: 'certmarques', t: 'Mêmes petits défauts que la photo officielle', ou: G, f: 'certificat', c: 5, g: 6, ess: 1, com: 'Compare points, rayures, position du motif holo.', ok: 'Les mêmes marques au même endroit.', ko: 'Marques différentes : ce n\'est pas la même carte.', piege: 'Ne confonds pas avec les rayures du slab. PSA n\'a pas de photo pour tous les anciens numéros.' },
     { id: 'certcentrage', t: 'Même centrage que la photo officielle', ou: G, f: 'certificat', c: 4, g: 12, com: 'Compare la largeur des 4 bordures.', ok: 'Mêmes proportions.', ko: 'Centrage différent.', piege: 'Photographie bien en face.' },
     { id: 'certdouble', t: 'Numéro vendu ailleurs', ou: G, f: 'certificat', c: 3, com: 'Cherche le numéro sur internet.', ok: 'Un seul exemplaire.', ko: 'Le même numéro chez plusieurs vendeurs.', piege: 'La même carte peut avoir été revendue.' }] },
   { nom: 'Étiquette', cle: 'etiq', ax: 'B', l: [
     { id: 'etiqcarte', t: 'L\'étiquette décrit cette carte', ou: G, f: 'etiquette', c: 4, com: 'Nom et numéro de l\'étiquette contre ceux de la carte.', ok: 'Identiques.', ko: 'Autre nom, autre numéro.' },
     { id: 'etiqtexte', t: 'Police et alignement', ou: G, f: 'etiquette', c: 3, com: 'Compare avec une étiquette de la même époque.', ok: 'Texte net, chiffres identiques.', ko: 'Chiffres d\'une autre forme, texte baveux ou de travers.' },
-    { id: 'etiqholo', t: 'Hologramme', ou: G, f: 'etiquette', c: 3, com: 'Incline sous une lampe.', ok: 'Il apparaît et disparaît, avec de la profondeur.', ko: 'Autocollant plat qui brille tout le temps.', piege: 'Les copies brillent aussi : regarde le dessin.' },
-    { id: 'etiqqr', t: 'QR code', ou: G, f: 'etiquette', c: 4, g: 12, photo: 'etiquette', com: 'L\'appli lit son contenu exact.', ok: 'Site officiel et même numéro.', ko: 'Autre site, autre numéro.', piege: 'Un QR code qui marche ne prouve rien : de faux boîtiers en ont un aussi. Les anciens n\'en ont pas : laisse alors sans réponse.' },
+    { id: 'etiqholo', t: 'Hologramme', ou: G, f: 'etiquette', c: 3, com: 'Incline sous une lampe.', ok: 'Il apparaît et disparaît, avec de la profondeur.', ko: 'Autocollant plat qui brille tout le temps.', piege: 'Les contrefaçons brillent aussi : regarde le dessin.' },
+    { id: 'etiqqr', t: 'QR code', ou: G, f: 'etiquette', c: 4, g: 12, photo: 'etiquette', com: 'L\'appli lit son contenu exact.', ok: 'Site officiel et même numéro.', ko: 'Autre site, autre numéro.', piege: 'Un QR code qui marche ne prouve rien : de faux slabs en ont un aussi. Les anciens n\'en ont pas : laisse alors sans réponse.' },
     { id: 'etiqfond', t: 'Fond et marques de sécurité', ou: G, f: 'etiquette', c: 3, com: 'À la loupe. Lampe UV si tu en as une.', ok: 'Fin motif régulier, marques UV à leur place.', ko: 'Fond vide, motif cassé.', piege: 'De fausses étiquettes réagissent aussi aux UV. Seules les étiquettes récentes ont ces marques (PSA depuis 2017).' }] },
-  { nom: 'Boîtier', cle: 'boitier', ax: 'B', l: [
+  { nom: 'Slab', cle: 'boitier', ax: 'B', l: [
     { id: 'soudure', t: 'Soudure des 4 bords', ou: G, f: 'boitier', c: 5, g: 20, ess: 1, com: 'Fais le tour en lumière rasante.', ok: 'Ligne continue et régulière.', ko: 'Bords seulement emboîtés, longues traces blanches, fissures, plusieurs côtés touchés.', piege: 'Un léger blanchiment d\'usine existe : seules les traces étendues comptent.' },
     { id: 'colle', t: 'Colle, bulles, plastique fondu', ou: G, f: 'boitier', c: 5, g: 8, com: 'Zoome sur les bords et les coins.', ok: 'Aucune trace.', ko: 'Colle, fils, bulles.' },
-    { id: 'levier', t: 'Traces d\'ouverture', ou: G, f: 'boitier', c: 4, com: 'Cherche des encoches ou un bord poncé.', ok: 'Bords intacts.', ko: 'Marques de tournevis, bord limé.', piege: 'Une chute laisse aussi des éclats.' },
-    { id: 'moulage', t: 'Logo moulé et forme du boîtier', ou: G, f: 'boitier', c: 3, com: 'Compare avec un boîtier de la même époque.', ok: 'Relief net, carte bien maintenue.', ko: 'Logo imprimé, carte qui flotte.', piege: 'Les boîtiers PSA pèsent environ 20 % de plus depuis mai 2024.' },
+    { id: 'levier', t: 'Slab rouvert', ou: G, f: 'boitier', c: 4, com: 'Cherche des encoches ou un bord poncé.', ok: 'Bords intacts.', ko: 'Marques de tournevis, bord limé.', piege: 'Une chute laisse aussi des éclats.' },
+    { id: 'moulage', t: 'Logo moulé et forme du slab', ou: G, f: 'boitier', c: 3, com: 'Compare avec un slab de la même époque.', ok: 'Relief net, carte bien maintenue.', ko: 'Logo imprimé, carte qui flotte.', piege: 'Les slabs PSA pèsent environ 20 % de plus depuis mai 2024.' },
     { id: 'etatnote', t: 'État crédible pour la note', ou: G, f: 'boitier', c: 3, com: 'Cherche des défauts visibles.', ok: 'L\'état va avec la note.', ko: 'Blanchiment visible sur un « 10 ».' }] },
   { nom: 'Provenance', cle: 'origine', l: [
     { id: 'prix', t: 'Prix cohérent', ou: C, f: 'origine', c: 3, com: 'Compare avec la cote.', ok: 'Proche du marché.', ko: 'Très en dessous sans raison.', piege: 'Un prix normal ne prouve rien.' },
@@ -110,8 +110,8 @@ export const PRISES = [
   { id: 'rasante', t: 'Lumière rasante', ou: N, com: 'Pièce sombre, lampe posée presque au niveau de la carte.' },
   { id: 'tranche', t: 'Tranche de profil', ou: N, com: 'De très près, à côté de la tranche d\'une vraie carte.' },
   { id: 'lumiere', t: 'Lampe derrière', ou: N, com: 'Ta carte et une vraie, côte à côte, la même lampe derrière.' },
-  { id: 'etiquette', t: 'QR code du boîtier', ou: G, com: 'De près et net. Il est souvent au dos.' },
-  { id: 'bords', t: 'Les 4 bords du boîtier', ou: G, com: 'Lumière rasante, sur toute la longueur.' }];
+  { id: 'etiquette', t: 'QR code du slab', ou: G, com: 'De près et net. Il est souvent au dos.' },
+  { id: 'bords', t: 'Les 4 bords du slab', ou: G, com: 'Lumière rasante, sur toute la longueur.' }];
 
 
 // Ce que le scan vidéo mesure tout seul ; le reste du protocole est seulement listé
@@ -134,22 +134,22 @@ export const SCAN = {
     { id: 'texte', t: 'Le petit texte', dit: 'Approche-toi du copyright en bas de la carte, le plus près possible en restant net.', s: 4, large: 1 },
     { id: 'sachet', t: 'Le dos du sachet', dit: 'Retourne le sachet et cadre tout ce qui est écrit.', s: 4 }],
   gradee: [
-    { id: 'recto', t: 'Le boîtier', sombre: 1, dit: 'Pose le boîtier à plat, bien entier dans le cadre.', s: 4, slab: 1 },
+    { id: 'recto', t: 'Le slab', sombre: 1, dit: 'Pose le slab à plat, bien entier dans le cadre.', s: 4, slab: 1 },
     { id: 'etiquette', t: 'L\'étiquette', sombre: 1, dit: 'Approche-toi de l\'étiquette du haut.', s: 4, large: 1 },
     { id: 'qr', t: 'Le QR code', sombre: 1, dit: 'Montre le QR code. Il est souvent au dos.', s: 4, large: 1, qr: 1 },
-    { id: 'reflet', t: 'Les reflets', dit: 'Recto visible. Garde le boîtier dans le cadre et bouge doucement le téléphone.', s: 8, bouge: 1, slab: 1 }] };
+    { id: 'reflet', t: 'Les reflets', dit: 'Recto visible. Garde le slab dans le cadre et bouge doucement le téléphone.', s: 8, bouge: 1, slab: 1 }] };
 
 // Cartes pour lesquelles de très bonnes copies sont signalées. Le détail et les sources : « research_notes/Copies Pokémon très bien faites ».
 const COPIES = [
   [/^svp-085$/, 'Pikachu Van Gogh : une des cartes les plus copiées au monde.', ['Copyright : il faut une espace avant et après chaque barre « / ».', 'Au dos du sachet : « FR » lisible dans le petit onglet du logo de tri.', 'Soudures du haut et du bas différentes l\'une de l\'autre. Identiques, c\'est louche.', 'La carte n\'est pas holo : des couleurs qui bougent dessus sont un très mauvais signe.']],
-  [/^sv09-184$/, 'Mélofée-ex de Lilie : une copie presque parfaite a été démontée sur la version japonaise.', ['Relief sur tout le personnage au lieu de quelques zones.', 'Points de couleur dans le noir du nom.', 'Carte environ une fois et demie plus épaisse.']],
-  [/^me02-(125|130)$/, 'Méga-Dracaufeu X-ex : de bonnes copies circulent, y compris sur Vinted.', ['Flammes qui ne bougent pas avec la lumière.', 'Texture qui s\'arrête avant le numéro.', 'Copyright légèrement de travers.']],
-  [/^swsh7-215$/, 'Noctali VMAX alternatif : des copies convaincantes sont signalées depuis 2026.', ['Paillettes jusque dans les cadres de texte.', 'Texture tachée ou trop espacée.', '« VMAX » moins net.']],
-  [/^base1-([1-9]|1[0-6])$/, 'Holo du Set de Base : de bonnes copies anglaises circulent. Rien de documenté sur la version française.', ['PV et numéro trop fins.', 'Fin liseré noir sous les symboles de flamme.', 'Motif holo identique à une photo déjà vue en ligne.']]];
-const COLLEES = { t: 'Carte souvent copiée en proxy : un faux recto brillant collé sur une vraie carte. Le dos est alors authentique et ne prouve rien.', l: ['Une couche en plus sur la tranche, côté illustration.', 'Un bord d\'autocollant parallèle au bord de la carte, visible aux coins.', 'Du brillant sur le texte ou le noir, ou un motif qui ne bouge pas avec la lumière.', 'Un recto beaucoup plus brillant que le dos, ou usé d\'un seul côté.'] };
+  [/^sv09-184$/, 'Mélofée-ex de Lilie : une contrefaçon presque parfaite a été démontée sur la version japonaise.', ['Relief sur tout le personnage au lieu de quelques zones.', 'Points de couleur dans le noir du nom.', 'Carte environ une fois et demie plus épaisse.']],
+  [/^me02-(125|130)$/, 'Méga-Dracaufeu X-ex : de bonnes contrefaçons circulent, y compris sur Vinted.', ['Flammes qui ne bougent pas avec la lumière.', 'Texture qui s\'arrête avant le numéro.', 'Copyright légèrement de travers.']],
+  [/^swsh7-215$/, 'Noctali VMAX alternatif : des contrefaçons convaincantes sont signalées depuis 2026.', ['Paillettes jusque dans les cadres de texte.', 'Texture tachée ou trop espacée.', '« VMAX » moins net.']],
+  [/^base1-([1-9]|1[0-6])$/, 'Holo du Set de Base : de bonnes contrefaçons anglaises circulent. Rien de documenté sur la version française.', ['PV et numéro trop fins.', 'Fin liseré noir sous les symboles de flamme.', 'Motif holo identique à une photo déjà vue en ligne.']]];
+const COLLEES = { t: 'Carte souvent copiée en proxy : un faux recto holo collé sur une vraie carte. Le dos est alors authentique et ne prouve rien.', l: ['Une couche en plus sur la tranche, côté illustration.', 'Un bord d\'autocollant parallèle au bord de la carte, visible aux coins.', 'De l\'holo sur le texte ou le noir, ou un motif qui ne bouge pas avec la lumière.', 'Un recto beaucoup plus brillant que le dos, ou usé d\'un seul côté.'] };
 // Cartes anciennes brillantes : le bon dos ne doit plus rassurer
 export const collage = (c, ou) => !!c && /^(ex\d|pop|base|gym|neo|ecard|si1|lc)/.test(c.id) && (!!c.variants?.holo || !!ou && ou !== 'aucun' || /☆|★| ex$/.test(c.nom || ''));
 export function copie(id, rare, colle) {
   const c = COPIES.find(([r]) => r.test(id || '')); if (c) return { t: c[1], l: c[2] }; if (colle) return COLLEES;
-  return rare ? { t: 'Carte recherchée : c\'est ce type de carte que les bons faussaires copient.', l: ['Relief présent partout, ou qui s\'arrête net, au lieu de suivre le dessin.', 'Points de couleur dans le noir du nom.', 'Épaisseur différente d\'une vraie carte.'] } : null;
+  return rare ? { t: 'Carte recherchée : c\'est ce type de carte que les bons faussaires reproduisent.', l: ['Relief présent partout, ou qui s\'arrête net, au lieu de suivre le dessin.', 'Points de couleur dans le noir du nom.', 'Épaisseur différente d\'une vraie carte.'] } : null;
 }
