@@ -162,22 +162,40 @@ function partager() {
   const lancer = async (b, code) => {
     b.disabled = true; er.textContent = ''; const n = b.textContent; b.textContent = 'Un instant…'; col.s = { code }; await MEM.synchro();
     if (MEM.etat === 'erreur') { delete col.s; U.garder(col); er.textContent = MEM.erreur.startsWith('Pas de') ? 'Pas de connexion. Réessaie dans un moment.' : MEM.erreur; b.disabled = false; b.textContent = n; return; }
-    d.close(); dessiner(); partager();
+    arrete(false); d.close(); if (WEB) { msg = `Relié : ${pl(Object.keys(col.e).length, 'carte')} dans ta collection.`; dessiner(); return; } dessiner(); partager();
   };
   if (col.s?.code) {
+    const qr = el('img', null, { alt: 'QR code de liaison', className: 'clqr', hidden: true });
+    if (!WEB) fetch('/qr-partage.png', { headers: { 'X-Estimateur': '1' } }).then(r => r.ok ? r.blob() : null).then(b => { if (b) { qr.src = URL.createObjectURL(b); qr.hidden = false; } }).catch(() => {});
     const X = WEB ? [el('p', 'Ce téléphone est relié à ton Mac. Ce que tu changes sur l\'un arrive sur l\'autre.')]
-      : [el('p', 'Sur ton téléphone : ouvre l\'appli, onglet Collection, touche « Relier à mon Mac », puis entre ce code. Une seule fois suffit.'), el('strong', codeVu(col.s.code), { className: 'clcode' }),
+      : [el('p', 'Sur ton téléphone : ouvre l\'appli, onglet Collection, touche « Relier à mon Mac », puis scanne ce QR code ou tape le code. Une seule fois suffit.'), qr, el('strong', codeVu(col.s.code), { className: 'clcode' }),
         bt('Copier le code', 'main', async e => { const b = e.currentTarget; try { await navigator.clipboard.writeText(codeVu(col.s.code)); b.textContent = 'Code copié'; } catch { b.textContent = 'Copie impossible : recopie-le'; } }), el('p', 'Garde ce code pour toi : il donne accès à ta collection.', { className: 'mut' })];
-    d = fenetre('Collection partagée', ...X, st, bt('Mettre à jour maintenant', '', () => MEM.synchro()), deuxFois('Ne plus partager sur cet appareil', 'Confirmer : ta collection reste ici, sans se mettre à jour', () => { delete col.s; U.garder(col); d.close(); dessiner(); })); direPartage(); return;
+    d = fenetre('Collection partagée', ...X, st, bt('Mettre à jour maintenant', '', () => MEM.synchro()), deuxFois('Ne plus partager sur cet appareil', 'Confirmer : ta collection reste ici, sans se mettre à jour', () => { delete col.s; arrete(true); U.garder(col); d.close(); dessiner(); })); direPartage(); return;
   }
   if (!WEB) { const b = bt('Activer le partage', 'main', async () => { let c; b.disabled = true; b.textContent = 'Un instant…'; try { const r = await fetch('/partage'); c = r.ok && (await r.json()).code; } catch {} b.textContent = 'Activer le partage'; if (!c) { b.disabled = false; er.textContent = 'Relance l\'application, puis réessaie.'; return; } lancer(b, c); });
     d = fenetre('Partager avec mon téléphone', el('p', 'Ta collection, tes classeurs, tes prix notés et tes photos ajoutées seront gardés dans une mémoire en ligne privée, protégée par un code. Tes deux appareils s\'y mettent à jour tout seuls.'), er, b); return; }
   const i = el('input', null, { type: 'text', id: 'clcode', placeholder: 'XXXX-XXXX-XXXX-XXXX', autocomplete: 'off', autocapitalize: 'characters', spellcheck: false, maxLength: 30 }), f = el('form', null, { className: 'clform' }), ok = el('button', 'Relier', { type: 'submit', className: 'main' }), l = el('label', 'Code affiché sur ton Mac'); l.append(i); f.append(l, er, ok);
   f.onsubmit = e => { e.preventDefault(); const c = codeNet(i.value); if (c.length !== 16) { er.textContent = 'Le code a 16 lettres et chiffres.'; i.focus(); return; } lancer(ok, c); };
-  const n = Object.keys(col.e).length; d = fenetre('Relier à mon Mac', el('p', 'Sur ton Mac, ouvre l\'onglet Collection et touche « Partager avec mon téléphone ». Un code s\'affiche.'), ...(n ? [el('p', `${pl(n, 'carte')} déjà sur ce téléphone : elles s'ajoutent à celles du Mac. Si l'état d'une carte est différent, celui du Mac est gardé.`, { className: 'mut' })] : []), f); i.focus();
+  const n = Object.keys(col.e).length; const sc = bt('Scanner le QR code du Mac', 'main', async () => {
+    er.textContent = ''; d.close(); let t; try { t = await lireCode(); } catch (x) { t = x.message; } document.body.append(d); d.showModal(); if (t == null) return;
+    const c = codeNet(t); if (c.length !== 16 || !/^[\w -]+$/.test(t)) { er.textContent = /caméra/.test(t) ? t : 'Je n\'ai pas lu le QR code. Réessaie, ou tape le code.'; return; } i.value = codeVu(c); lancer(ok, c);
+  }); ok.className = '';
+  d = fenetre('Relier à mon Mac', el('p', 'Sur ton Mac, ouvre l\'onglet Collection, puis le bouton •••, puis « Collection partagée ». Un QR code et un code s\'affichent.'), ...(n ? [el('p', `${pl(n, 'carte')} déjà sur ce téléphone : elles s'ajoutent à celles du Mac. Si l'état d'une carte est différent, celui du Mac est gardé.`, { className: 'mut' })] : []), sc, f);
+}
+// Sur le Mac, le partage s'active tout seul, sauf si tu l'as arrêté
+const ARRET = 'pk-sans-partage', arrete = v => { try { if (v === undefined) return localStorage.getItem(ARRET) === '1'; v ? localStorage.setItem(ARRET, '1') : localStorage.removeItem(ARRET); } catch { return false; } };
+async function activer() {
+  if (WEB || col.s?.code || arrete()) return; const r = await fetch('/partage').catch(() => null), c = r?.ok && (await r.json().catch(() => ({}))).code;
+  if (c && !col.s?.code) { col.s = { code: c }; U.garder(col); }
+}
+export async function demarrer(outils) { if (!U) { U = outils; col = lire(); } cat ??= await catalogue(); relier(); await activer(); await MEM.synchro(); }
+// Lit le QR code affiché sur le Mac. Il ne contient que le code, et rien n'est envoyé ailleurs.
+async function lireCode() {
+  const [{ scanner }, { lireQR }] = await Promise.all([import('/scanner.mjs'), import('/analyse.mjs')]);
+  const p = await scanner([{ id: 'qr', t: 'Le QR code du Mac', dit: 'Vise le QR code affiché sur ton Mac.', s: 20, large: 1, qr: 1, sombre: 1 }], { el, lireQR }); return p && (p.qrtexte || '');
 }
 export async function monter(b, outils) {
-  box = b; await preparer(outils); if (!classeurs().some(c => c.id === cl)) cl = PIKA; panne = false; rates = 0; dessiner(); MEM.synchro();
+  box = b; await preparer(outils); if (!classeurs().some(c => c.id === cl)) cl = PIKA; panne = false; rates = 0; dessiner(); activer().then(() => MEM.synchro());
   const h = /^#col=([\w-]+)$/.exec(location.hash); if (h) { history.replaceState(null, '', location.pathname); recevoir(h[1]); }
 }
 
@@ -205,14 +223,16 @@ function dessiner() {
   for (const [k, nom] of [['a', 'Ma collection'], ['m', 'Ma mancoliste']]) { const d = el('div'); d.append(el('span', nom), tete[k] = el('strong'), tete[k + 'n'] = el('small')); v.append(d); }
   const h0 = el('div', null, { className: 'clnom' }), plus = bt('•••', 'clplus', options), duo = el('div', null, { className: 'clduo' }); plus.setAttribute('aria-label', 'Options du classeur'); h0.append(el('h2', nomDe(cl)), plus);
   duo.append(bt('Mode classeur', 'main clmode', ouvrirMode), bt('Ajouter', 'clrep', ajouter)); t.append(h0, g, bar, v, tete.i, duo);
-  const pt = bt('', 'clrep clpart si bad', partager); pt.hidden = true; t.append(pt); if (col.s?.code && MEM.etat === 'erreur') { pt.textContent = etatPartage(); pt.hidden = false; } if (!col.s?.code) t.append(bt(WEB ? 'Relier à mon Mac' : 'Partager avec mon téléphone', 'cllien', partager));
+  const pt = bt('', 'clrep clpart si bad', partager); pt.hidden = true; t.append(pt); if (col.s?.code && MEM.etat === 'erreur') { pt.textContent = etatPartage(); pt.hidden = false; } if (!col.s?.code && !(WEB && !n)) t.append(bt(WEB ? 'Relier à mon Mac' : 'Partager avec mon téléphone', 'cllien', partager));
   const m = el('p', msg, { className: 'clmsg', role: 'status' }); m.hidden = !msg; msg = '';
-  const P = [onglets(), ligneTotal(), etagere(), t, m, f], S = sections().map(s => ({ ...s, vis: s.c.filter(F[tri]) })).filter(s => s.vis.length);
+  const P = [onglets(), ...(WEB && !col.s?.code && !Object.keys(col.e).length ? [invite()] : []), ligneTotal(), etagere(), t, m, f], S = sections().map(s => ({ ...s, vis: s.c.filter(F[tri]) })).filter(s => s.vis.length);
   if (S.length > 1) { const a = el('select', null, { className: 'claller' }); a.setAttribute('aria-label', 'Aller à un bloc'); a.append(el('option', cl === PIKA ? 'Aller à un bloc…' : 'Aller à une série…', { value: '' })); S.forEach(s => a.append(el('option', s.t, { value: s.id }))); a.onchange = () => { document.getElementById('cl-' + a.value)?.scrollIntoView({ block: 'start' }); a.value = ''; }; P.push(a); }
   for (const s of S) { const z = el('section', null, { className: 'clbloc', id: 'cl-' + s.id }), h = el('h3'), g2 = el('div', null, { className: 'clgrille' }); h.append(el('span', s.t), el('small', `${s.c.filter(etat).length} sur ${s.c.length}`)); s.vis.forEach(c => g2.append(poche(c))); z.append(h, g2); P.push(z); }
   if (!S.length) P.push(el('p', attente ? 'Je prépare le classeur : je cherche toutes les cartes françaises…' : lc?.pk && pre.get(cl)?.panne ? 'Le catalogue des cartes ne répond pas. Vérifie ta connexion, puis rouvre l\'onglet.' : !T.length ? 'Ce classeur est vide. Touche « Ajouter » : tape son nom ou son numéro, ou scanne-la.' : tri === 'ai' ? 'Tu n\'as encore aucune carte de ce classeur.' : tri === 'mieux' ? 'Aucune carte à améliorer. Ici s\'affichent celles que tu as en dessous de Near Mint.' : 'Ton classeur est complet.', { className: 'clvide' }));
   ven ??= lireVen(); box.replaceChildren(...P); mode?.maj(); chiffrer(); pomper(); pomperVentes(); pomperSC();
 }
+// Téléphone jamais relié et sans carte : on le dit tout de suite
+function invite() { const s = el('section'); s.append(el('h2', 'Ta collection est sur ton Mac ?'), el('p', 'Relie ce téléphone une seule fois : tes cartes, tes classeurs et tes prix arrivent ici, puis restent à jour des deux côtés.', { className: 'mut', style: 'margin:6px 0 14px' }), bt('Relier à mon Mac', 'main', partager)); return s; }
 // L'étagère : une petite couverture par classeur, et « + » pour en créer un
 let couvrir = null;
 const faceDe = c => ({ nom: c.n, pk: c.id === PIKA ? 'Pikachu' : c.pk });
@@ -286,8 +306,8 @@ function fiche(c) {
   const ok = bt('', 'main', () => { col.e[c.k] = choix; garder(); d.close(); maj(c); }), marquer = () => { [...g.children].forEach(b => b.setAttribute('aria-pressed', b.dataset.e === choix)); ok.disabled = !choix || choix === avant; ok.textContent = !choix ? 'Choisis son état' : !avant ? 'Ajouter à ma collection' : 'Enregistrer cet état'; ok.hidden = !!avant && choix === avant; };
   for (const [k, nom] of Object.entries(U.CONDS)) { const b = bt(nom, '', () => { choix = k; marquer(); voir(); }); b.dataset.e = k; g.append(b); } marquer(); U.glisser?.(g);
   const v = visuel(c, true); v.classList.add('grand');
-  const pv = el('strong', '', { className: 'clpv' }), note = el('p', '', { className: 'mut' }), L = el('div', null, { className: 'clliens' }), cm = el('a', 'Cardmarket', { target: '_blank', rel: 'noopener' }), eb = el('a', 'eBay : ventes réussies', { target: '_blank', rel: 'noopener' }); L.append(cm, eb);
-  const voir = () => { V.hidden = !(vente(c)?.i && vente(c).n > 0); const x = prix(c, choix), m = col.m[c.k], q = cote(c), r = q && repere(c, q), l = liens(c, choix); cm.href = l.cm; eb.href = l.sold; pv.textContent = x ? U.eur(x.p) : attend(c) && !panne ? 'Recherche de la cote…' : 'Sans prix';
+  const pv = el('strong', '', { className: 'clpv' }), note = el('p', '', { className: 'mut' }), L = el('div', null, { className: 'clliens' }), cm = el('a', 'Cardmarket', { target: '_blank', rel: 'noopener' }), eb = el('a', 'eBay : ventes réussies', { target: '_blank', rel: 'noopener' }), LG = el('div'); L.append(cm, eb);
+  const voir = () => { V.hidden = !(vente(c)?.i && vente(c).n > 0); const x = prix(c, choix), m = col.m[c.k], q = cote(c), r = q && repere(c, q), l = liens(c, choix); cm.href = l.cm; eb.href = l.sold; LG.replaceChildren(U.ligneLarge(l.large)); pv.textContent = x ? U.eur(x.p) : attend(c) && !panne ? 'Recherche de la cote…' : 'Sans prix';
     note.textContent = [x?.t === 'ton prix' ? aide(c, choix) : x?.ven ? `${x.ven.reel ? 'Prix constaté : ' : 'Prix calculé : '}${x.ven.why}.${x.k < 1 ? ` Ici, ${U.pct(x.k)} de ${U.eur(U.cents(x.b))}, le prix Near Mint.` : ''}${x.ven.sur ? '' : ' À prendre avec prudence.'}` : x?.bou ? `${c.pc.n > 1 ? `Prix du milieu de ${c.pc.n} boutiques` : 'Prix demandé par une seule boutique'}, en ${U.CONDS[c.pc.e]}. Ce n'est pas un prix de vente constaté.${x.k < 1 ? ` Ici, ${U.pct(x.k)} de ${U.eur(x.b)} pour ton état.` : ''}${x.h ? ' Les boutiques ne sont pas d\'accord : il ne compte pas dans le total.' : ''}` : x?.k < 1 ? `Prix calculé : ${U.pct(x.k)} de ${U.eur(x.b)}, la cote Near Mint.` : x?.rep ? '' : x ? 'Cote Near Mint.' : attend(c) && !panne ? '' : 'Pas de cote française fiable pour cette version.', !x?.bou && !x?.ven && x?.b && q?.h ? 'Elle vient d\'une annonce isolée, bien au-dessus du marché : elle ne compte pas dans le total. Vérifie les ventes réussies, puis saisis ton prix.' : '', m > 0 && x && x.t !== 'ton prix' ? `Tu avais noté ${U.eur(m)} : ${x.p === m ? 'pareil' : U.eur(U.cents(Math.abs(x.p - m))) + (x.p > m ? ' de plus' : ' de moins')} aujourd'hui.` : '', r > 0 ? `Repère Cardmarket, ${c.pv ? 'toutes langues' : 'toutes langues et sans distinguer cette version'} : ${U.eur(r)}.` : ''].filter(Boolean).join(' '); };
   const id = 'clp' + Math.random().toString(36).slice(2, 7), pi = el('input', null, { id, inputMode: 'decimal', placeholder: 'Facultatif', autocomplete: 'off', value: col.m[c.k] > 0 ? String(col.m[c.k]).replace('.', ',') : '' }); pi.onchange = () => { const n = parseFloat(pi.value.replace(/[\s€]/g, '').replace(',', '.')); noter(c.k, n); garder(); voir(); chiffrer(); };
   const B = el('details', null, { className: 'clbou' }), BL = c.pc?.l || [], lien = u => /^https:\/\//.test(u) ? u : '#';
@@ -296,7 +316,7 @@ function fiche(c) {
   // Les dernières ventes ne se chargent que si tu les ouvres
   const V = el('details', null, { className: 'clbou' }), z = el('div'); V.append(el('summary', 'Dernières ventes réussies'), z); V.ontoggle = () => { if (!V.open || z.childElementCount) return; z.append(el('p', 'Chargement…', { className: 'mut' }));
     U.ventes({ id: vente(c).i, detail: 1, ...specV(c) }).then(r => z.replaceChildren(...U.venVue(r)), () => { z.replaceChildren(); V.open = false; V.firstChild.textContent = 'Dernières ventes : réessaie dans un moment'; }); };
-  const X = [v, el('p', [c.s, detail(c)].filter(Boolean).join(', '), { className: 'mut' }), ...(c.o ? [el('p', mot(c.o), { className: 'mut' })] : []), el('p', avant ? 'État de ta carte' : 'Tu l\'as ? Choisis son état', { className: 'clq' }), g, ok, ...(avant ? [bt('Je ne l\'ai plus', 'clbas', () => { delete col.e[c.k]; garder(); d.close(); maj(c); })] : []), pv, note, V, ...(c.pc ? [B] : []), L];
+  const X = [v, el('p', [c.s, detail(c)].filter(Boolean).join(', '), { className: 'mut' }), ...(c.o ? [el('p', mot(c.o), { className: 'mut' })] : []), el('p', avant ? 'État de ta carte' : 'Tu l\'as ? Choisis son état', { className: 'clq' }), g, ok, ...(avant ? [bt('Je ne l\'ai plus', 'clbas', () => { delete col.e[c.k]; garder(); d.close(); maj(c); })] : []), pv, note, V, ...(c.pc ? [B] : []), L, LG];
   const F = c.id && !c.perso && (cl === PIKA || c.pre) ? cartes().filter(x => x.id === c.id && !x.perso) : [];
   if (F.length > 1) { const s = el('select', null, { id: id + 'v' }); F.forEach(x => s.append(el('option', [mot(x.v) || 'Normale', x.bloc].join(', '), { value: x.k }))); s.value = c.k; s.onchange = () => { const x = F.find(x => x.k === s.value); d.close(); fiche(x); }; X.push(el('label', 'Voir une autre version', { htmlFor: id + 'v' }), s); }
   X.push(el('label', 'Mon prix, en euros', { htmlFor: id }), pi);

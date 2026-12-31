@@ -33,7 +33,7 @@ function dessiner() {
   const n = A.noter(S.type, cx(), S.fait ? S.rep : {}), P = [tete(n)];
   if (choix) { const s = el('section'), g = el('div', null, { className: 'vfplus' }); s.append(el('h2', 'Laquelle est-ce ?')); for (const h of choix.l) g.append(bt(`${h.c.name}, ${h.setName}, n° ${h.c.localId}`, 'small', async () => { const p = choix.p; choix = null; etat = 'Je compare…'; dessiner(); await choisir(h.c.id, choix?.lang || h.lang || 'fr'); analyser(p); })); s.append(g); P.push(s); }
   if (S.carte) { const s = el('section'), c = el('div', null, { className: 'vfcarte' }), im = el('img', null, { alt: '', className: 'thumb' }), w = el('div'); U.showImg(im, S.carte, false, () => im.remove()); w.append(el('strong', S.carte.nom), el('span', `${S.carte.serie}, ${S.carte.num}, ${S.carte.lang.toUpperCase()}`, { className: 'mut' })); c.append(im, w); s.append(c); P.push(s); }
-  if (S.fait && !etat && !choix) { const al = alerte(); if (al) P.push(copies(al)); const ac = actus(); if (ac.length) P.push(nouvelles(ac)); P.push(...n.etapes.filter(e => e.l.length).map(bloc)); if (S.type === 'gradee') P.push(certif()); if (S.reflet && S.carte && n.ton !== 'faux') P.push(reference()); P.push(limites()); }
+  if (S.fait && !etat && !choix) { const al = alerte(); if (al) P.push(copies(al)); const ac = actus(); if (ac.length) P.push(nouvelles(ac)); P.push(...n.etapes.filter(e => e.l.length).map(e => bloc(e, n.ton === 'faux'))); if (S.type === 'gradee') P.push(certif()); if (S.reflet && S.carte && n.ton !== 'faux') P.push(reference()); P.push(limites()); }
   box.replaceChildren(...P);
 }
 function tete(n) {
@@ -44,13 +44,18 @@ function tete(n) {
     if (possible() && U.web) s.append(bt('Lancer le scan', 'sun vfgo', () => lancer())); else s.append(el('p', 'Le scan se fait avec l\'appli sur ton téléphone : il faut une bonne caméra.')); if (S.fait) erreur ||= 'Le scan n\'a rien donné d\'exploitable. Recommence sur un fond uni, avec plus de lumière.'; if (erreur) s.append(Object.assign(el('p', erreur, { className: 'vferr' }), { role: 'alert' })); return s;
   }
   const h = el('div', null, { className: 'vfsc' }), v = el('p', n.titre, { className: 'vft' }); v.setAttribute('role', 'status'); const peu = n.ton === 'vide', faux = n.score < 50; h.append(el('strong', peu ? '?' : (faux ? 100 - n.score : n.score) + ' %'), v); const j = el('div', null, { className: 'vfj' }), i = el('i'); i.style.width = (peu ? 0 : faux ? 100 - n.score : n.score) + '%'; j.append(i); j.setAttribute('aria-hidden', 'true'); s.append(h, j);
-  const m = [...n.doutes.map(([k]) => (S.rep[k.id].v ? 'À surveiller : ' : 'Anomalie : ') + S.rep[k.id].txt), ...n.manque.map(k => 'À refaire pour affiner : ' + k.t[0].toLowerCase() + k.t.slice(1) + '.')]; if (m.length) { const u = el('ul'); m.slice(0, 5).forEach(x => u.append(el('li', x))); s.append(u); }
+  const m = [...n.doutes.map(([k]) => (S.rep[k.id].v ? faux ? 'Contre elle : ' : 'À surveiller : ' : 'Anomalie : ') + S.rep[k.id].txt), ...n.manque.map(k => 'À refaire pour affiner : ' + k.t[0].toLowerCase() + k.t.slice(1) + '.')]; if (m.length) { const u = el('ul'); m.slice(0, 5).forEach(x => u.append(el('li', x))); s.append(u); }
+  if (S.avant && !peu && S.avant.faux !== faux) s.append(el('p', `Ton scan précédent de cette carte disait l'inverse (« ${S.avant.t} »). Fais-en un troisième, avec une bonne lumière, pour départager.`, { className: 'vferr' }));
+  if (faux && !peu) s.append(el('p', 'Plusieurs points peuvent sembler normaux plus bas : une bonne contrefaçon en réussit beaucoup. C\'est ce verdict qui compte.', { className: 'vfmax' }));
   s.append(el('p', `Estimation, pas une garantie. ${n.couv} % des comparaisons ont pu être faites.`, { className: 'vfmax' })); if (erreur) s.append(el('p', erreur, { className: 'vferr' }));
   const b = el('div', null, { className: 'bar' }); if (possible() && U.web) b.append(bt('Refaire le scan', 'sun', () => lancer())); b.append(bt('Autre carte', '', () => { S = vierge(S.type); R = {}; run++; erreur = ''; garder(); dessiner(); scrollTo(0, 0); })); s.append(b); return s;
 }
 const PHOTO = { id: 'recto', recto: 'recto', dos: 'dos', loupe: 'texte', reflets: 'reflet', matiere: 'tranche', etiq: 'qr', sachet: 'sachet' };
-function bloc(e) {
-  const s = el('section'), h = el('div', null, { className: 'vfeh' }); h.append(el('h2', e.nom), el('span', e.pct == null ? 'Pas vérifié' : e.pct + ' %', { className: 'vfpc' + (e.pct == null ? '' : e.pct >= 85 ? ' ok' : e.pct >= 55 ? ' moy' : ' non') })); s.append(h);
+// Un verdict, un seul pourcentage : les rubriques disent seulement ce qu'elles ont vu
+const avis = (e, faux) => { const V = e.l.map(k => S.rep[k.id]?.v).filter(v => v != null); return !V.length ? ['Pas vérifié', ''] : V.includes(0) ? ['Anomalie', ' non'] : V.some(v => v < 1) ? ['À surveiller', ' moy'] : faux ? ['Rien vu d\'anormal', ''] : ['Conforme', ' ok']; };
+function bloc(e, faux) {
+  const [dit, ton] = avis(e, faux);
+  const s = el('section'), h = el('div', null, { className: 'vfeh' }); h.append(el('h2', e.nom), el('span', dit, { className: 'vfpc' + ton })); s.append(h);
   for (const k of e.l) { const r = S.rep[k.id], v = r?.v, l = el('div', null, { className: 'vfl' }), i = el('span', v == null ? '–' : v === 1 ? '✓' : v ? '?' : '✕', { className: 'vfi ' + (v == null ? '' : v === 1 ? 'ok' : v ? 'moy' : 'non') }), w = el('div'); i.setAttribute('role', 'img'); i.setAttribute('aria-label', v == null ? 'Pas vérifié' : v === 1 ? 'Conforme' : v ? 'Doute' : 'Anomalie'); w.append(el('strong', k.t), el('span', r?.txt ? r.txt[0].toUpperCase() + r.txt.slice(1) : 'Pas vérifié.')); l.append(i, w, el('span', 'coef. ' + k.c, { className: 'tag' })); s.append(l); }
   const p = R[e.cle]; if (p?.length) { const d = el('div', null, { className: 'vfplus' }); d.append(...p); s.append(d); }
   const et = SCAN[S.type].find(x => x.id === PHOTO[e.cle]); if (et && possible() && U.web && e.cle !== 'id') s.append(bt('Refaire : ' + et.t[0].toLowerCase() + et.t.slice(1), 'small vfre', () => lancer([et]))); return s;
@@ -77,7 +82,7 @@ let rd; const refDos = () => rd ??= image(DOS).then(r => { if (!r) rd = null; re
 async function lancer(seul) {
   erreur = ''; let p; try { p = await scanner(seul || SCAN[S.type].map(e => ({ ...e })), { el, lireQR: A.lireQR, dos: await refDos() }); } catch (x) { erreur = x.message; return dessiner(); }
   if (!p) return; if (!Object.keys(p).length) { erreur = 'Aucune étape n\'a été filmée.'; return dessiner(); }
-  if (!seul) { const c = S.carte, t = S.type; S = { ...vierge(t), carte: c, choisie: !!c }; R = {}; } S.gardee = false; analyser(p); scrollTo(0, 0);
+  if (!seul) { const c = S.carte, t = S.type, n = S.fait && c ? A.noter(t, cx(), S.rep) : null, av = n?.score != null && n.ton !== 'vide' ? { faux: n.score < 50, t: n.titre } : null; S = { ...vierge(t), carte: c, choisie: !!c, avant: av }; R = {}; } S.gardee = false; analyser(p); scrollTo(0, 0);
 }
 const dire = t => { etat = t; dessiner(); return A.pause(); };
 async function image(urls) { for (const u of urls) try { const q = await fetch(u, { cache: 'force-cache', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(15000) }), b = await q.blob(); if (/^image/.test(b.type)) return { b: await createImageBitmap(b), u }; } catch {} return null; }

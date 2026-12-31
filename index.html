@@ -188,6 +188,19 @@ nav button[aria-current=page]{color:var(--mut)}.clfiltre button[aria-pressed]{co
 nav{background:#ffffffc7;-webkit-backdrop-filter:blur(18px) saturate(1.7);backdrop-filter:blur(18px) saturate(1.7);box-shadow:inset 0 1px 0 #fff,inset 0 0 0 1px #ffffff8c,0 8px 26px #17171c24}
 @media(max-width:699px){nav{--pr:21px;--pf:linear-gradient(#ffe678,#ffd42a 60%);--po:inset 0 1px 0 #ffffffd9,inset 0 -1px 0 #ffffff66,0 3px 12px #0000004d;--pt:#17171c;--vf:linear-gradient(#ffffff57,#ffffff24);--vo:inset 0 1px 1px #ffffffb3,inset 0 0 0 1px #ffffff4d;--vt:var(--sun);touch-action:none;background:#17171cd6;box-shadow:inset 0 1px 0 #ffffff40,inset 0 0 0 1px #ffffff1a,0 10px 30px #17171c59}nav button,nav button[aria-current=page]{color:#c9c9d1}}
 @media(prefers-reduced-motion:reduce){.bulle{transition:none!important}}@media(prefers-reduced-transparency:reduce){nav{background:#fff}}@media(prefers-reduced-transparency:reduce) and (max-width:699px){nav{background:#17171c}}
+
+/* Téléphone : rien ne touche les bords, et l'iPhone ne zoome plus en touchant un champ (il le fait sous 16 px) */
+html{touch-action:manipulation}
+@media(max-width:699px),(pointer:coarse){input,select,textarea{font-size:16px!important}}
+.mc,.vsc,#livedlg{position:fixed;inset:0;height:auto}
+.vschaut,.vscbas,.lvtop,.lvbot,.mchaut,.mcbas{padding-left:max(18px,env(safe-area-inset-left));padding-right:max(18px,env(safe-area-inset-right))}
+.cldlg{margin:auto;width:min(440px,calc(100vw - 32px));max-height:calc(100dvh - 40px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
+.large{margin:12px 0 0;font-size:.86rem;color:var(--mut);text-align:center}.large a{display:inline-flex;align-items:center;min-height:44px;padding:0 8px;color:var(--ink);font-weight:600}
+.clqr{display:block;width:220px;max-width:100%;margin:6px auto 14px;background:#fff;padding:12px;border-radius:14px;image-rendering:pixelated}
+@media(max-width:699px){
+main{padding:6px max(16px,env(safe-area-inset-right)) calc(104px + max(16px,env(safe-area-inset-bottom))) max(16px,env(safe-area-inset-left))}
+nav{left:max(16px,env(safe-area-inset-left))!important;right:max(16px,env(safe-area-inset-right))!important;bottom:max(16px,calc(env(safe-area-inset-bottom) + 4px));max-width:480px;margin:0 auto}
+nav button{min-width:0;white-space:nowrap;font-size:clamp(.54rem,2.6vw,.7rem)!important}}
 </style>
 <meta name="theme-color" content="#f7f7f9">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
@@ -228,7 +241,7 @@ nav{background:#ffffffc7;-webkit-backdrop-filter:blur(18px) saturate(1.7);backdr
 
 <section id="venbox" hidden><h2>Ventes réussies</h2><div id="ven"></div></section>
 
-<section><h2>Vérifier les prix du moment</h2><div class="links" id="sources"></div><p class="bar" style="margin:0 0 12px"><button type="button" class="small" id="cmcopy">Cardmarket te bloque ? Copier le lien</button></p>
+<section><h2>Vérifier les prix du moment</h2><div class="links" id="sources"></div><div id="larges"></div><p class="bar" style="margin:0 0 12px"><button type="button" class="small" id="cmcopy">Cardmarket te bloque ? Copier le lien</button></p>
 <p class="mut">Chaque bouton s'ouvre avec tes choix quand le site le permet. Sur Cardmarket, l'état est un minimum : les cartes en meilleur état s'affichent aussi.</p></section>
 
 <section><details><summary>D'où vient ce prix ?</summary><p id="cm"></p><p id="conf"></p><label id="forcebox" hidden><input type="checkbox" id="force"> Utiliser quand même ce prix Cardmarket</label></details></section>
@@ -323,7 +336,7 @@ async function openCarnet(){
   try{const r=await fetch('/carnet');if(!r.ok)throw 0;const d=await r.json();
     if(Array.isArray(d.hist)){hist=[...hist.filter(h=>h===current),...d.hist.filter(h=>!current||h.date+h.carte!==current.date+current.carte)];lot=d.lot;cfg={c:{...DEFAULTS.c,...d.cfg?.c}}}
     if(d.col&&typeof d.col==='object')COL.poser(d.col);
-    carnet.ok=true;settings();renderLot();if(!$('v-hist').hidden)renderHist();saveCarnet();
+    carnet.ok=true;import('/collection.mjs').then(m=>m.demarrer(COL)).catch(()=>{});settings();renderLot();if(!$('v-hist').hidden)renderHist();saveCarnet();
   }catch{$('linkmsg').textContent='Ton historique n\'a pas pu être lu. Relance l\'application.'}
 }
 let cfg=load('pk-cfg',null),hist=load('pk-hist',[]),card=null,last=null,req=0;
@@ -555,16 +568,23 @@ const listed=x=>{const v=card.variants||{},t=Object.keys(card.pricing?.tcgplayer
 const stampInfo=()=>{const t=$('stamp').value.trim(),k=STAMPS.find(x=>x[0].toLowerCase()===t.toLowerCase());return k?[k[1],k[2]]:t?['"'+t.replace(/"/g,'')+'"',t]:['(stamp,stamped,tampon,tamponnee)','stamp']};
 const isFirst=()=>!$('edbox').hidden&&$('edition').value==='first';
 // Sans fiche sûre, on cherche dans la bonne série : quelques cartes au lieu de centaines
-const cmFind=(nom,serie)=>'https://www.cardmarket.com/fr/Pokemon/Products/'+(serie?'Singles?idExpansion='+serie+'&searchString=':'Search?searchString=')+encodeURIComponent(nom);
+const cmFind=(nom,serie)=>'https://www.cardmarket.com/fr/Pokemon/Products/'+(serie?'Singles?idExpansion='+serie+'&searchString=':'Search?searchString=')+encodeURIComponent(cmNom(nom));
+// Cardmarket ne trouve rien avec un niveau ou un symbole dans le nom
+const cmNom=n=>propre(n).replace(/[☆★◇]/g,' ').replace(/-(ex)$/i,' $1').replace(/\s+/g,' ').trim();
 const cmSearch=()=>cmFind(card.name,card.cmSerie);
 const cmLink=why=>{const id=card.pricing?.cardmarket?.idProduct;return id&&!why&&$('variant').value!=='stamp'?'https://www.cardmarket.com/fr/Pokemon/Products?idProduct='+id+'&language='+(card.lang==='fr'?2:1)+'&minCondition='+CMC[$('cond').value]+($('edbox').hidden?'':'&isFirstEd='+(isFirst()?'Y':'N'))+($('variant').value==='rev'?'&isReverseHolo=Y':''):cmSearch()};
-const shortName=n=>n.replace(/[☆★]/g,' star ').replace(/niv\.?\s?x|lv\.?\s?x/ig,' ').replace(/ (et|&) |[,&\-.()]/g,' ').replace(/\s+/g,' ').trim(),shortNum=n=>n.replace(/^(SVP|MEP) /,'');
+const propre=n=>String(n||'').replace(/[’‘]/g,"'").replace(/[‐‑–—]/g,'-').replace(/\b(niv|lv)\.?\s?(x\b|\d+)/ig,' ').replace(/\([^)]*\)/g,' ').replace(/( de)? _+/g,' ').replace(/[«»"“”[\]!?+♀♂]/g,' ').replace(/\s+/g,' ').trim();
+const shortName=n=>propre(n).replace(/[☆★]/g,' star ').replace(/◇/g,' ').replace(/ (et|&) |[,:&\-.()]/g,' ').replace(/\s+/g,' ').trim(),shortNum=n=>/\d/.test(n)&&!/%/.test(n)?n.replace(/^(SVP|MEP) /,''):'';
 const ebay=q=>'https://www.ebay.fr/sch/i.html?_nkw='+encodeURIComponent(q),SOLD='&LH_Sold=1&LH_Complete=1'+(/iPhone|iPad|Android/.test(navigator.userAgent)||navigator.maxTouchPoints>1?'&ul_yesapp=1':''),CMC={NM:2,EX:3,GD:4,LP:5,PL:6,PO:7};
+// Secours quand la recherche précise ne trouve rien : la fiche ou le nom, sans état, langue ni version
+const larges=(nom,num,id)=>({cm:id?'https://www.cardmarket.com/fr/Pokemon/Products?idProduct='+id:cmFind(nom,0),eb:ebay([shortName(nom),num].filter(Boolean).join(' '))+'&LH_Sold=1&LH_Complete=1'});
+function ligneLarge(L){const p=el('p','Rien ne s\'affiche ? Recherche large : ',{className:'large'});for(const [t,h] of [['Cardmarket',L.cm],['eBay',L.eb]]){const a=el('a',t,{href:h,target:'_blank',rel:'noopener'});a.dataset.safari='1';p.append(a)}return p}
 // Liens d'une carte du lot, avec son état du moment
 function lotLinks(x){
   const nom=shortName(title(x)),num=shortNum(x.num||(under(x).match(/(?:^|, )((?:SVP |MEP )?[A-Z]*\d+[a-z]?(?:\/\d+)?)(?=, (?:FR|EN))/)||[])[1]||''),st=x.variant==='stamp'?(STAMPS.find(k=>k[0]===x.stamp)||[])[2]||x.stamp||'stamp':'';
   return {sold:ebay([nom,num,x.variant==='rev'?'reverse':'',st,x.ed==='first'?'edition 1':'',(x.extra||'').trim()].filter(Boolean).join(' '))+SOLD,
-    cm:x.cm?'https://www.cardmarket.com/fr/Pokemon/Products?idProduct='+x.cm+'&language='+(x.lang==='en'?1:2)+'&minCondition='+(CMC[x.etat]||2)+(x.ed?'&isFirstEd='+(x.ed==='first'?'Y':'N'):'')+(x.variant==='rev'?'&isReverseHolo=Y':''):cmFind(title(x),x.ce)};
+    cm:x.cm?'https://www.cardmarket.com/fr/Pokemon/Products?idProduct='+x.cm+'&language='+(x.lang==='en'?1:2)+'&minCondition='+(CMC[x.etat]||2)+(x.ed?'&isFirstEd='+(x.ed==='first'?'Y':'N'):'')+(x.variant==='rev'?'&isReverseHolo=Y':''):cmFind(title(x),x.ce),
+    large:larges(title(x),num,x.cm)};
 }
 function links(){
   const va=$('variant').value,kw=va==='rev'?'reverse':va==='holo'&&baseVariant()!=='holo'?'holo':'',st=va==='stamp'?stampInfo():['',''];
@@ -573,7 +593,7 @@ function links(){
   const q=[nom,num,kw,va==='stamp'?st[1]:'',isFirst()?'edition 1':'',$('extra').value.trim()].filter(Boolean).join(' '),e=encodeURIComponent;
   const eb=ebay(q);
   return {vinted:'https://www.vinted.fr/catalog?search_text='+e('pokemon '+q),sold:eb+SOLD,ebay:eb,cmh:cmLink(cmDoubt()),
-    pkx:'https://www.pokecardex.com/search?lang=fr&q='+e(nom+' '+num),cata:'https://www.catawiki.com/fr/s?q='+e('pokemon '+nom+' '+num)};
+    pkx:'https://www.pokecardex.com/search?lang=fr&q='+e(nom+' '+num),cata:'https://www.catawiki.com/fr/s?q='+e('pokemon '+nom+' '+num),large:larges(card.name,num,!cmDoubt()&&va!=='stamp'&&card.pricing?.cardmarket?.idProduct)};
 }
 // Ventes de la version choisie. Une version que CollectValue ne sépare pas n'a pas de prix ici.
 function venDe(c=card,va=$('variant').value,first=isFirst()){
@@ -599,7 +619,7 @@ function venVue(v){
 const cmDoubt=()=>card.cmSure?'':suspect(cmPrices(),usPrice(),false);
 function render(){
   if(!card)return;for(const x of $('chips').querySelectorAll('input'))x.checked=x.value===$('cond').value;chips?.poser();
-  const L=links();SRC.forEach(([k])=>$('l-'+k).href=L[k]);
+  const L=links();SRC.forEach(([k])=>$('l-'+k).href=L[k]);$('larges').replaceChildren(ligneLarge(L.large));
   const p=card.pricing?.cardmarket,raw=cmPrices(),us=usPrice(),why=cmDoubt(),fr=card.lang==='fr',cm=fr||why&&!$('force').checked?[]:raw;$('cm').replaceChildren();
   const cr=card.crew,va=$('variant').value,crew=cr?.eur&&va!=='rev'&&(cr.fr||!fr)?cr:null,haut=!!crew&&fr&&!why&&raw.length>0&&crew.eur>3*quantile(raw,.5);
   $('stampbox').hidden=va!=='stamp';
@@ -694,7 +714,7 @@ async function reconnaitre(file){
   if(!found.sure){const im=await createImageBitmap(file).catch(()=>null),f=im?await fuse(r,await look(im,true),l):{};if(f.hit)return {lang:f.lang,list:[f.hit]};if(f.ask)return {lang:f.lang,list:[...new Map([...f.ask,...found.list].map(h=>[h.c.id,h])).values()]}}
   return {lang,list:found.sure?found.list.slice(0,1):found.list};
 }
-const COL={glisser,catalogue:()=>index('fr'),trouver:find,dist,etiquette:label,reconnaitre,direct:LIVE()?()=>$('live').click():null,cible:'',el,CONDS,eur,pct,cents,showImg,garde:null,coef:k=>k==='NM'?1:cfg.c[k],liens:x=>lotLinks(x),
+const COL={glisser,catalogue:()=>index('fr'),trouver:find,dist,etiquette:label,reconnaitre,direct:LIVE()?()=>$('live').click():null,cible:'',el,CONDS,eur,pct,cents,showImg,garde:null,coef:k=>k==='NM'?1:cfg.c[k],liens:x=>lotLinks(x),ligneLarge,
   ocr:(...a)=>ocr(...a),ventes:lireVentes,venVue,prixVentes:(v,e,id)=>prixVentes(v,e,cfg,ancien(id)),
   lire(){return this.garde??load('pk-col',null)},poser(c){this.garde=c;try{localStorage.setItem('pk-col',JSON.stringify(c))}catch{}},garder(c){this.garde=c;return store('pk-col',c)},
   // Cote d'une carte, avec les mêmes règles que l'écran « Estimer ». b : cote Near Mint, r et rr : repères Cardmarket (carte, reverse), cm : fiche Cardmarket
@@ -1168,13 +1188,13 @@ $('phone').onclick=()=>{tel('');$('teldlg').showModal()};$('telon').onclick=()=>
 document.addEventListener('click',async e=>{
   const a=e.target.closest?.('a[href^="https://"]');if(!a||!onMac)return;
   e.preventDefault();
-  try{const r=await fetch('/ouvrir',{method:'POST',headers:{'X-Estimateur':'1'},body:a.href});if(!r.ok)throw 0;$('linkmsg').textContent='Page ouverte dans ton navigateur habituel.'}
-  catch{$('linkmsg').textContent='Le lien ne s\'est pas ouvert : relance l\'application.'}
+  try{const r=await fetch('/ouvrir',{method:'POST',headers:{'X-Estimateur':'1'},body:a.href});if(!r.ok)throw 0;}
+  catch{const t=a.textContent;a.textContent='Pas ouvert : relance l\'application';setTimeout(()=>a.textContent=t,4000)}
 });
 // Appli sur l'écran d'accueil d'un iPhone : les sites s'ouvraient dans une mini-fenêtre sans tes connexions, on ouvre le vrai Safari.
 // Sauf eBay et Vinted : leurs liens ouvrent leur application si elle est installée (les autres ne le permettent pas pour une recherche)
 document.addEventListener('click',e=>{
-  const a=e.target.closest?.('#sources a[href^="https://"],.lnk a[href^="https://"]');if(!a||/(ebay|vinted)\.fr$/.test(a.hostname)||!navigator.standalone||!(+(navigator.userAgent.match(/OS (\d+)_/)||[])[1]>=17))return;
+  const a=e.target.closest?.('a[href^="https://"]');if(!a||/(ebay|vinted)\.fr$/.test(a.hostname)&&!a.dataset.safari||!navigator.standalone||!(+(navigator.userAgent.match(/OS (\d+)_/)||[])[1]>=17))return;
   e.preventDefault();location.href='x-safari-'+a.href;
 });
 $('cmcopy').onclick=async()=>{const b=$('cmcopy'),t=b.textContent;try{await navigator.clipboard.writeText($('l-cmh').href);b.textContent='Lien copié : colle-le dans Safari ou Chrome'}catch{b.textContent='Copie impossible'}setTimeout(()=>b.textContent=t,3500)};
