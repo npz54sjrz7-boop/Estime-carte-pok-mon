@@ -116,7 +116,7 @@ async function caler(images, ref, ou) { const T = toileDe(ref), o = []; for (con
 const jugeRecto = l => l.part > .4 ? null : l.part > .22 ? .5 : l.part < .1 && l.zones < .2 ? 1 : null;
 const juge = l => l.part > .3 ? null : l.part > .2 ? 0 : l.part > .12 ? .5 : l.part < .09 && l.zones < .15 ? 1 : null;
 async function recto(im, ou) {
-  const ref = await image(U.imgUrls(S.carte, true)); if (!ref) return poser('miseenpage', null, 'image officielle indisponible pour cette carte.');
+  const ref = await image(U.imgUrls(S.carte, true).map(U.imgLibre)); if (!ref) return poser('miseenpage', null, 'image officielle indisponible pour cette carte.');
   const k = await caler(im, ref.b, ou); if (!k) return poser('miseenpage', null, 'superposition impossible : trop de reflets, d\'angle, ou un fond chargé.');
   const net = A.vueNette(k.c, k.s.H), fr = S.carte.lang !== 'fr' || /\/fr\//.test(ref.u); clair = k; S.fin = k.s.fin; R.recto = comparer(net, ref.b, [...k.l.decale, ...k.l.differe], 'Officielle');
   if (!fr) poser('miseenpage', null, 'l\'image officielle française n\'est pas disponible.'); else { const v = jugeRecto(k.l); poser('miseenpage', v, v === 1 ? 'tout tombe au même endroit que sur l\'image officielle. Les bonnes contrefaçons y arrivent aussi.' : v == null ? 'écarts pas assez nets pour conclure. Refais le recto bien à plat.' : `textes ou cadres décalés de plus de 0,7 mm sur ${round(k.l.part * 100)} % de la carte.`); }

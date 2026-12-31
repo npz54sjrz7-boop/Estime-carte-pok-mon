@@ -1,18 +1,80 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "functions": { "api/cotes.py": { "maxDuration": 60 }, "api/memoire.py": { "maxDuration": 60 }, "api/scelles.py": { "maxDuration": 60 } },
+  "functions": {
+    "api/cotes.py": {
+      "maxDuration": 60
+    },
+    "api/memoire.py": {
+      "maxDuration": 60
+    },
+    "api/scelles.py": {
+      "maxDuration": 60
+    }
+  },
   "rewrites": [
-    { "source": "/cote", "destination": "/api/cotes" },
-    { "source": "/serie", "destination": "/api/cotes" },
-    { "source": "/ventes", "destination": "/api/cotes" },
-    { "source": "/memoire", "destination": "/api/memoire" },
-    { "source": "/scelles", "destination": "/api/scelles" }
+    {
+      "source": "/cote",
+      "destination": "/api/cotes"
+    },
+    {
+      "source": "/serie",
+      "destination": "/api/cotes"
+    },
+    {
+      "source": "/ventes",
+      "destination": "/api/cotes"
+    },
+    {
+      "source": "/memoire",
+      "destination": "/api/memoire"
+    },
+    {
+      "source": "/scelles",
+      "destination": "/api/scelles"
+    },
+    {
+      "source": "/img/l/:p*",
+      "destination": "https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/tpci/:p*"
+    },
+    {
+      "source": "/img/p/:p*",
+      "destination": "https://assets.pokemon.com/assets/cms2-fr-fr/img/cards/web/:p*"
+    },
+    {
+      "source": "/img/e/:p*",
+      "destination": "https://www.pokepedia.fr/images/:p*"
+    }
   ],
   "headers": [
-    { "source": "/(.*)", "headers": [
-      { "key": "Referrer-Policy", "value": "no-referrer" },
-      { "key": "X-Content-Type-Options", "value": "nosniff" },
-      { "key": "X-Frame-Options", "value": "DENY" }
-    ] }
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "X-Frame-Options",
+          "value": "DENY"
+        }
+      ]
+    },
+    {
+      "source": "/img/(.*)",
+      "headers": [
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "*"
+        },
+        {
+          "key": "CDN-Cache-Control",
+          "value": "public, max-age=604800"
+        }
+      ]
+    }
   ]
 }

@@ -40,7 +40,7 @@ export const nomSoc = s => SOCIETES[s]?.[0] || s;
 export const GRADEURS = Object.fromEntries(Object.entries(SOCIETES).filter(([, s]) => s[4]).map(([k, s]) => [k, [s[4], s[5]]]));
 
 const maj = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase(), colle = t => maj(t).replace(/[^A-Z0-9+\-/.]/g, '');
-const chiffre = t => { t = t.trim().replace(',', '.').replace(/^([5-9])5$/, '$1.5'); return /^(10|[1-9](\.5)?)$/.test(t) ? t : /^10\.0$/.test(t) ? '10' : /^[1-9]\.0$/.test(t) ? t[0] : ''; };
+const chiffre = t => { t = t.trim().replace(',', '.').replace(/^([5-9])5$/, '$1.5'); if (/^(10\s*\+|\+\s*10)$/.test(t)) return '10+'; return /^(10|[1-9](\.5)?)$/.test(t) ? t : /^10\.0$/.test(t) ? '10' : /^[1-9]\.0$/.test(t) ? t[0] : ''; };
 // Mot de la note, en anglais, en français, en allemand
 const MOTS = /^(BLACKLABEL|GOLDLABEL|PRISTINE|PERFECT|PARFAIT|GEM-?M(IN)?T|NM-?\/?-?(MT|MINT)|MINT|MLMINT|MINR|MNT|M\.?MINT|NEARMINT|NM|EX-?MT|EXCELLENT|EX|VG-?EX|VERYGOOD|VG|GOOD|FAIR|POOR|PR|NEUF(SUP)?|PR\.?DUNEUF|PROCHEDUNEUF|EXC\.?-?NEARMINT|EXC|BON|MOYEN|AUTHENTI(C|QUE))\+?$/;
 // La note que vaut le mot, quand le chiffre n'a pas pu être lu (étiquettes dorées)
@@ -71,6 +71,12 @@ export function lireEtiquette(E, r = 1) {
   const h0 = [...L].sort((a, b) => a.h - b.h)[L.length >> 1]?.h || 0; if (C[0] && (C[0].s > h0 * 1.25 || res.so && C.length === 1)) res.no = C[0].n;
   if (!res.no && VAUT[res.so]) for (const [q, n] of Object.entries(VAUT[res.so])) if (L.some(e => new RegExp('^' + q + '$').test(e.c))) { res.no = String(n); break; }
   if (/AUTHENTI(QUE|C)(\s|$)/.test(tout) && (!res.no || L.some(e => e.c === 'A'))) res.no = 'A';
+  // Les 10 à part : le mot écrit dessous les distingue. special : reste à voir la couleur, dorée ou noire
+  const dit = q => L.some(e => q.test(e.c)); if (res.no === '10+' && res.so !== 'PCA') res.no = '10';
+  if (res.no === '10' || !res.no || res.no === '10+') {
+    if (res.so === 'PCA' && dit(/^COLLECTOR$/)) res.no = '10+'; else if (/BLACKLABEL/.test(tout) && /^(CCC|BGS)$/.test(res.so)) res.no = '10BL'; else if (res.so === 'CGC' && dit(/^PERFECT/)) res.no = '10PF'; else if (/^(CGC|SGC|TAG)$/.test(res.so) && dit(/^PRISTINE/)) res.no = '10P';
+    else if (res.so === 'CCC' && dit(/^(PARFAIT|PRISTINE)$/) || res.so === 'BGS' && (res.no === '10' || dit(/^PRISTINE$/))) { res.no = '10GL'; res.special = L.find(e => /^(PARFAIT|PRISTINE)$/.test(e.c)) || null; }
+  }
   // 4. Le certificat
   const sfg = /SFG[0O\d]{6}/.exec(tout.replace(/ /g, '')); if (res.so === 'SFG') res.ce = sfg ? 'SFG' + sfg[0].slice(3).replace(/O/g, '0') : ''; else { const [a, b] = LONG[res.so] || [6, 13]; res.ce = (longs.find(q => q.n.length >= a && q.n.length <= b) || {}).n || ''; }
   // 5. Le numéro de la carte
