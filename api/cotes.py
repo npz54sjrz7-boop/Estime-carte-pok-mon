@@ -4,7 +4,7 @@
 /serie?ids=1,2      -> fiches et prix Cardmarket de la série de ces cartes
 /ventes?carte=&num=&ext=&sid=[&detail=1] -> ventes réussies d'une carte (CollectValue)
 /ventes?id=&version=reverse[&detail=1]   -> même chose quand la carte est déjà reconnue
-/ventes?tout=Pikachu                     -> tous les prix du classeur en une fois
+/ventes?tout=Pikachu                     -> tous les prix d'un Pokémon ou d'une série en une fois
 """
 import gzip, json, os, re, tempfile, threading, time, unicodedata, urllib.error, urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -100,7 +100,7 @@ def numero(n):
     # Galeries (TG16, RC24…) : le total n'est pas écrit partout de la même façon
     a = f(re.sub(r'^(SVP|MEP)', '', a)); return a, '' if re.match('[A-Z]', a) else f(b)
 
-def ventes(nom, num, ext, sid, detail, version, mot=''):
+def ventes(nom, num, ext, sid, detail, version, mot='', tcg=''):
     d = cv('search', q=(nom + ' ' + num.split('/')[0]).strip(), game='pokemon', item_type='card')
     L = (d or {}).get('results') or []
     a, b = numero(num); n, e = plat(nom), plat(ext); sid = re.sub('(tg|gg)$', '', plat(sid))
@@ -115,7 +115,7 @@ def ventes(nom, num, ext, sid, detail, version, mot=''):
     if len({x['item_id'] for x in T}) != 1: return {'trouve': False, 'proches': vus}
     x = T[0]
     r = {'trouve': True, 'id': x['item_id'], 'nom': x['name'], 'serie': x.get('set_name'), 'page': x.get('url'), 'version': x.get('variant'), 'prix': x.get('raw_price'), 'nb': x.get('nb_sales') or 0}
-    return {**r, **fiche(x['item_id'], version, detail, mot)} if detail or version else r
+    return {**r, **fiche(x['item_id'], version, detail, mot, tcg)} if detail or version else r
 
 # L'état se lit dans le titre de l'annonce, du plus abîmé au plus beau. « EX » seul est souvent le nom d'une série.
 ETATS = [('', r'\b(psa|pca|ccc|cgc|bgs|pcg|gradee?|proxy|custom|fausse|replica|jumbo|lot|japonaise?|jap|japan|anglaise?|english|eng|allemande?|italienne?|coreenne?)\b'),
@@ -134,10 +134,23 @@ def etat(titre):
 
 # Versions que CollectValue ne sépare pas : on les reconnaît au titre de la vente
 MOTS = {'winner': r'\b(winner|gagnant|vainqueur)\b', 'toys': r'\btoys', '20ans': r'\b20 ?(ans|e|eme|th)\b', 'adc': r'\bacademie\b', 'jumbo': r'\b(jumbo|geante?|xxl|oversize)\b'}
+# Réimpressions : même numéro que l'ancienne carte, autre prix. Seul le titre de la vente les sépare.
+R25, R30 = r'\b(cel[ei]brations?|25 ?(ans|e|eme|th|anniv\w*)|eb ?0?7 5|classic collection)\b', r'\b(30 ?(ans|e|eme|th|c|anniv\w*)|ma6|m6a)\b'
+MOTS['reimp'] = R25
+# Ce que les vendeurs écrivent pour la vraie carte, quand ils précisent sa série
+VRAIES = {'bw1': r'\b(noir (et )?blanc|nb ?0?1)\b', 'bw4': r'\b(destinees|nb ?0?4)\b', 'xy1': r'\bxy( ?0?1)?\b', 'xy6': r'\b(ciel rugissant|xy ?0?6)\b', 'sm2': r'\b(gardiens|sl ?0?2)\b', 'hgss1': r'\b(heart ?gold|hgss|hs ?0?1)\b',
+          'pl2': r'\brivaux\b', 'pl3': r'\bvainqueurs\b', 'dp4': r'\b(duels|dp ?0?4)\b', 'ex12': r'\bcreateurs\b'}
+def autre(tcg, t):
+    """Vrai si cette vente est une réimpression d'une autre série que celle demandée."""
+    t = ' '.join(re.findall('[a-z0-9]+', simple(t))); v30, v25 = bool(re.search(R30, t)), bool(re.search(R25, t))
+    if re.match('cel25', tcg): return v30
+    if re.match('30th', tcg): return v25 and not v30
+    return v30 and not re.match(r'me|20\d\d', tcg) or v25 and bool(re.match(r'(base|gym|neo|ecard|ex|dp|pl|hgss|col|bw|xy|g1|sm|np|pop)', tcg))
+
 def dit(mot, titre): return bool(re.search(MOTS[mot], ' '.join(re.findall('[a-z0-9]+', simple(titre)))))
 def simple(t): return ''.join(c for c in unicodedata.normalize('NFD', t.lower()) if not unicodedata.combining(c))
 
-def fiche(i, version, detail, mot=''):
+def fiche(i, version, detail, mot='', tcg=''):
     r, q = {'trouve': True, 'id': i, 'prix': None, 'nb': 0, 'dernieres': [], 'gradees': []}, {}
     f = cv(f'cards/{i}')
     if not f: return {'trouve': False}
@@ -165,15 +178,22 @@ def fiche(i, version, detail, mot=''):
     else:
         # Des ventes annoncées mais aucun détail reçu : on le dit, et on redemande plus tôt
         if r['nb'] and detail and not (s or {}).get('sales'): r['partiel'] = True; r['vide'] = motif.get('r', 'refus') if s is None else sorted(s)[:12]
-    vues = set()
+    vues, ecart = set(), 0
     for y in (s or {}).get('sales') or []:
         t = y.get('listing_title') or ''; c = (plat(t), y['price'])
         if y.get('grade') not in (None, '', 'raw'): continue  # une carte gradée ne compte pas ici
         if c in vues: continue  # même annonce remise en vente : une seule fois
         vues.add(c)
+        if tcg and mot != 'reimp' and autre(tcg, t): ecart += 1; continue
         # Une version à part ne se mélange pas à la carte normale, et l'inverse non plus
         if mot and not (dit(mot, t) and not (mot == '20ans' and dit('toys', t))) or not mot and not version and any(dit(z, t) for z in ('winner', 'toys', 'adc')): continue
         r['dernieres'].append([y['price'], y['sale_date'], t, y.get('listing_url'), y.get('source'), etat(re.sub('(?i)jumbo', '', t) if mot == 'jumbo' else t)])
+    if ecart and not mot and not version:
+        # Le prix du service mélange les deux cartes : on le refait avec les ventes de la bonne
+        L, m = [y for y in r['dernieres'] if y[5] != ''], VRAIES.get(tcg.split('-')[0]); S = [y for y in L if m and re.search(m, ' '.join(re.findall('[a-z0-9]+', simple(y[2]))))]
+        if len(S) >= 3: L = S
+        P = sorted(y[0] for y in L); n = len(P); r['dernieres'] = L; r['reimp'] = ecart
+        r.update(prix=round((P[(n - 1) // 2] + P[n // 2]) / 2, 2) if n else None, nb=n, bas=P[0] if n else None, haut=P[-1] if n else None)
     if mot:
         P = sorted(y[0] for y in r['dernieres'] if y[5] != ''); n = len(P)
         r.update(prix=round((P[(n - 1) // 2] + P[n // 2]) / 2, 2) if n else None, nb=n, gradees=[], bas=None, haut=None)
@@ -190,20 +210,21 @@ class handler(BaseHTTPRequestHandler):
     def do_GET(self):
         q = parse_qs(urlparse(self.path).query)
         m = q.get('mots', [''])[0]; m = m if m in MOTS else ''
+        tcg = q.get('tcg', [''])[0]; tcg = tcg if re.fullmatch(r'[\w.%-]{3,40}', tcg) else ''
         try:
             if 'ids' in q:
                 r, garde = serie([int(x) for x in q['ids'][0].split(',')[:400]]), 21600
             elif 'nom' in q and 'numero' in q:
                 r, garde = cote(q['nom'][0], q['numero'][0]), 3600
             elif 'tout' in q:
-                nom = q['tout'][0][:30].strip()
-                if not re.fullmatch(r"[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ' .-]{2,}", nom): raise ValueError
+                nom = q['tout'][0][:60].strip()
+                if not re.fullmatch(r"[A-Za-zÀ-ÿ0-9][A-Za-zÀ-ÿ0-9'’&:,!. -]{2,}", nom): raise ValueError
                 r, garde = tout(nom), 82800
             elif 'id' in q:
-                r, garde = fiche(int(q['id'][0][:9]), q.get('version', [''])[0][:40], 'detail' in q, m), 82800
+                r, garde = fiche(int(q['id'][0][:9]), q.get('version', [''])[0][:40], 'detail' in q, m, tcg), 82800
             elif 'carte' in q and 'num' in q:
                 v = {k: q.get(k, [''])[0][:80] for k in ('carte', 'num', 'ext', 'sid', 'detail', 'version')}
-                r, garde = ventes(v['carte'], v['num'], v['ext'], v['sid'], bool(v['detail']), v['version'], m), 82800
+                r, garde = ventes(v['carte'], v['num'], v['ext'], v['sid'], bool(v['detail']), v['version'], m, tcg), 82800
             else:
                 return self.repondre(400, {'erreur': 'demande incomplète'}, 0)
         except Pause as e:
