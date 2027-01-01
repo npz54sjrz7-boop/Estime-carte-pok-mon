@@ -64,9 +64,12 @@ const numV = t => { const f = x => (x || '').replace(/(^|\D)0+(?=\d)/g, '$1'), [
 // Nom de la version chez CollectValue : '' pour la version de base, null si elle n'y est pas séparée
 // cv : version précisée dans le catalogue, mo : mot à trouver dans le titre de la vente (Winner, 20 ans…)
 const versionV = c => c.cv != null ? c.cv : c.pv === 1 ? '' : /^Reverse$/.test(c.v || '') ? 'reverse' : c.v === 'Édition 1' ? '1st-edition' : null;
+// Les ventes sont rangées une fois par numéro : la recherche d'une carte ne relit plus toute la liste
+const RANGS = new WeakMap(), COLLES = new Map(), colleV = s => { let r = COLLES.get(s); if (r === undefined) COLLES.set(s, r = colle(s)); return r; };
+const parNumero = T => { let M = RANGS.get(T); if (!M) { M = new Map(); for (const x of T) { const [d, e] = numV(x[2]), y = { x, e, s: colleV(x[3]), n: colleV(x[1]) }; if (M.has(d)) M.get(d).push(y); else M.set(d, [y]); } RANGS.set(T, M); } return M; };
 function ligneV(c) {
-  const T = /pikachu/i.test(c.n) ? ven?.t : c.pre && ven?.T ? Object.values(ven.T).flatMap(x => x.t) : null; if (!T || !c.id) return null; const sid = colle(c.id.slice(0, c.id.lastIndexOf('-'))).replace(/(tg|gg)$/, ''), [a, b] = numV(c.q || c.num), n = colle(c.n);
-  const L = T.filter(x => { const [d, e] = numV(x[2]); return d === a && (!b || !e || b === e) && colle(x[3]).endsWith(sid); }); if (L.length < 2) return L[0] || null; const P = L.filter(x => colle(x[1]) === n); return P.length === 1 ? P[0] : null;
+  const S = /pikachu/i.test(c.n) ? ven?.t && [ven.t] : c.pre && ven?.T ? Object.values(ven.T).map(x => x.t) : null; if (!S || !c.id) return null; const sid = colleV(c.id.slice(0, c.id.lastIndexOf('-'))).replace(/(tg|gg)$/, ''), [a, b] = numV(c.q || c.num), n = colleV(c.n);
+  const L = S.flatMap(T => (parNumero(T).get(a) || []).filter(y => (!b || !y.e || b === y.e) && y.s.endsWith(sid))); if (L.length < 2) return L[0]?.x || null; const P = L.filter(y => y.n === n); return P.length === 1 ? P[0].x : null;
 }
 const cleV = c => cle(c) + '|' + versionV(c) + (c.mo ? '|' + c.mo : ''), specV = c => ({ ...(versionV(c) ? { version: versionV(c) } : {}), ...(c.mo ? { mots: c.mo } : {}) }), frV = c => c.id && (c.lang || 'fr') === 'fr' && versionV(c) !== null;
 function vente(c) {
@@ -105,8 +108,11 @@ async function pomperVentes() {
   venFile = false;
 }
 const attend = c => aCoter(c) && !(vente(c)?.p > 0) && !c.pc && !cote(c) && !(col.m[c.k] > 0);
-function ecrirePrix(c, s) { const x = prix(c); s.className = 'clprix' + (x ? '' : ' sans'); s.textContent = x ? U.eur(x.p) + (x.t ? ` (${x.t})` : '') : attend(c) && !panne ? '…' : 'Sans prix'; }
+function ecrirePrix(c, s) { const x = prix(c); const k = 'clprix' + (x ? '' : ' sans'), m = x ? U.eur(x.p) + (x.t ? ` (${x.t})` : '') : attend(c) && !panne ? '…' : 'Sans prix'; if (s.className !== k) s.className = k; if (s.textContent !== m) s.textContent = m; }
+let plusTard = 0;
 function chiffrer() {
+  // Jamais pendant que le doigt fait défiler : les prix s'écrivent une fois la page posée
+  if (defile.bouge()) { plusTard ||= setTimeout(() => { plusTard = 0; chiffrer(); }, 400); return; }
   ecrireTotal(); if (!tete) return; const T = cartes(), S = { a: [0, 0], m: [0, 0] }; let att = 0, rep = 0, dou = 0;
   for (const c of T) { const x = prix(c), g = etat(c) ? S.a : S.m; if (x?.h) dou++; else if (x) g[0] += x.p; else g[1]++; if (attend(c)) att++; if (x?.rep) rep++; const s = chiffres.get(c.k); if (s) ecrirePrix(c, s); }
   tete.a.textContent = U.eur(U.cents(S.a[0])); tete.an.textContent = S.a[1] ? `${S.a[1]} sans prix` : ''; tete.m.textContent = U.eur(U.cents(S.m[0])); tete.mn.textContent = S.m[1] ? `${S.m[1]} sans prix` : '';
@@ -125,7 +131,7 @@ function pomper() {
   while (actifs < 4 && T.length) {
     const c = T.shift(), k = cle(c); if (enCours.has(k)) continue; enCours.add(k); actifs++;
     U.coter(c.id, c.lang || 'fr').then(q => { cotes[k] = { ...q, ...(cotes[k]?.f ? { cm: cotes[k].cm, f: 1 } : {}) }; rates = 0; }, e => { if (/404/.test(e.message)) cotes[k] = { b: 0, r: 0, rr: 0, vd: {}, d: Date.now() }; else if (++rates > 5) panne = true; })
-      .finally(() => { actifs--; setTimeout(() => enCours.delete(k), cotes[k] ? 0 : 6000); minuteur ||= setTimeout(() => { minuteur = 0; garderCotes(); chiffrer(); }, 500); pomper(); });
+      .finally(() => { actifs--; setTimeout(() => enCours.delete(k), cotes[k] ? 0 : 6000); minuteur ||= setTimeout(() => { minuteur = 0; garderCotes(); chiffrer(); }, 1500); pomper(); });
   }
 }
 document.addEventListener('visibilitychange', () => { if (visible()) { pomper(); pomperVentes(); } });
@@ -140,12 +146,12 @@ async function catalogue() {
   for (const s of j.sections) for (const c of s.c) { const x = b?.cartes[c.k]; if (x?.p > 0 && Array.isArray(x.l) && U.CONDS[x.e]) c.pc = x; }
   return j;
 }
-async function preparer(outils) { U = outils; col = lire();
+async function preparer(outils) { U = outils; await U.pretes(); col = lire();
   // Anciennes cartes ouvertes sans état choisi : elles repassent en gris
   const q = Object.keys(col.e).filter(k => !U.CONDS[col.e[k]]); if (q.length) { q.forEach(k => delete col.e[k]); if (garder()) msg = `${pl(q.length, 'carte')} sans état ${q.length > 1 ? 'sont repassées' : 'est repassée'} en gris.`; }
   const sans = Object.keys(col.m).filter(k => !col.d[k]); if (sans.length) { sans.forEach(k => { col.d[k] = jour(); }); garder(); }
   relier(); cotes ??= lireCotes(); cat ??= await catalogue();
-  SC.brancher({ U, el, bt, pl, net, fenetre, deuxFois, visuel, noter, garder, col: () => col, dessiner: () => { const y = scrollY; dessiner(); scrollTo(0, y); }, pomper: pomperSC, dire: t => { msg = t; dessiner(); } }); }
+  SC.brancher({ U, el, bt, pl, net, fenetre, deuxFois, visuel, noter, garder, col: () => col, dessiner: () => { const y = defile.y; dessiner(); defile.y = y; }, pomper: pomperSC, dire: t => { msg = t; dessiner(); } }); }
 const pomperSC = () => SC.pomper(() => box && !box.hidden && !document.hidden, () => { if (rub) revoir(); });
 // --- Mémoire commune au Mac et au téléphone ---
 let MEM = null, aRevoir = false; const WEB = !!document.documentElement.dataset.web, INSTALLE = navigator.standalone || matchMedia('(display-mode:standalone)').matches;
@@ -156,7 +162,7 @@ function relier() {
     col.s = s; U.garder(col); if (R) revoir(); } });
 }
 // L'écran ne change pas sous une fiche ouverte : il se met à jour à sa fermeture
-function revoir() { if (!box || box.hidden || !tete && !rub) return; if (document.querySelector('dialog.cldlg[open]')) { aRevoir = true; return; } aRevoir = false; const y = scrollY; dessiner(); scrollTo(0, y); }
+function revoir() { if (!box || box.hidden || !tete && !rub) return; if (document.querySelector('dialog.cldlg[open]')) { aRevoir = true; return; } aRevoir = false; const y = defile.y; dessiner(); defile.y = y; }
 const etatPartage = () => MEM.etat === 'erreur' ? MEM.erreur : MEM.etat === 'cours' && !MEM.quand ? 'Mise à jour avec ton autre appareil…' : MEM.quand ? `Collection partagée, à jour à ${new Date(MEM.quand).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}` : 'Collection partagée';
 function direPartage() { document.querySelectorAll('.clpart').forEach(p => { p.textContent = etatPartage(); const e = MEM.etat === 'erreur'; p.classList.toggle('bad', e); if (p.classList.contains('si')) p.hidden = !e; }); if (MEM.etat === 'ok' && !WEB && !col.t === !document.querySelector('.clrappel')) revoir(); }
 export const ouvrirPartage = () => { if (!document.querySelector('dialog.cldlg[open]')) partager(); };
@@ -242,9 +248,11 @@ function dessiner() {
   const m = el('p', msg, { className: 'clmsg', role: 'status' }); m.hidden = !msg; msg = '';
   const P = [onglets(), ...rappel(), ligneTotal(), etagere(), t, m, f], S = sections().map(s => ({ ...s, vis: s.c.filter(F[tri]) })).filter(s => s.vis.length);
   if (S.length > 1) { const a = el('select', null, { className: 'claller' }); a.setAttribute('aria-label', 'Aller à un bloc'); a.append(el('option', cl === PIKA ? 'Aller à un bloc…' : 'Aller à une série…', { value: '' })); S.forEach(s => a.append(el('option', s.t, { value: s.id }))); a.onchange = () => { document.getElementById('cl-' + a.value)?.scrollIntoView({ block: 'start' }); a.value = ''; }; P.push(a); }
-  for (const s of S) { const z = el('section', null, { className: 'clbloc', id: 'cl-' + s.id }), h = el('h3'), g2 = el('div', null, { className: 'clgrille' }); h.append(el('span', s.t), el('small', `${s.c.filter(etat).length} sur ${s.c.length}`)); s.vis.forEach(c => g2.append(poche(c))); z.append(h, g2); P.push(z); }
+  vues = new Map(); const blocs = new Map([...box.querySelectorAll('.clbloc')].map(z => [z.dataset.b, z]));
+  for (const s of S) { const id = cl + '|' + s.id, z = blocs.get(id) || el('section', null, { className: 'clbloc', id: 'cl-' + s.id }), h = el('h3'); if (!z.dataset.b) { z.dataset.b = id; z.append(h, el('div', null, { className: 'clgrille' })); } h.append(el('span', s.t), el('small', `${s.c.filter(etat).length} sur ${s.c.length}`)); z.firstChild.replaceWith(h); remplacer(z.lastChild, s.vis.map(poche)); P.push(z); }
+  for (const [k, v] of POCHES) if (!vues.has(k) && k.startsWith(cl + '|')) vues.set(k, v); POCHES = vues;
   if (!S.length) P.push(el('p', attente ? 'Je prépare le classeur : je cherche toutes les cartes françaises…' : lc?.pk && pre.get(cl)?.panne ? 'Le catalogue des cartes ne répond pas. Vérifie ta connexion, puis rouvre l\'onglet.' : !T.length ? 'Ce classeur est vide. Touche « Ajouter » : tape son nom ou son numéro, ou scanne-la.' : tri === 'ai' ? 'Tu n\'as encore aucune carte de ce classeur.' : tri === 'mieux' ? 'Aucune carte à améliorer. Ici s\'affichent celles que tu as en dessous de Near Mint.' : 'Ton classeur est complet.', { className: 'clvide' }));
-  ven ??= lireVen(); box.replaceChildren(...P); mode?.maj(); chiffrer(); pomper(); pomperVentes(); pomperSC();
+  ven ??= lireVen(); remplacer(box, P); mode?.maj(); chiffrer(); pomper(); pomperVentes(); pomperSC();
 }
 // L'étagère : une petite couverture par classeur, et « + » pour en créer un
 let couvrir = null;
@@ -254,7 +262,7 @@ function options() {
   const lc = leClasseur(), X = [el('p', 'Prix des ventes réussies en priorité, sinon cote Near Mint ou prix en boutique, ajustés selon l\'état.', { className: 'mut' })]; let d; const b = (t, f) => X.push(bt(t, 'clopt', () => { d.close(); f(); }));
   b(col.r ? 'Retirer les repères Cardmarket' : 'Compléter avec les repères Cardmarket', () => { col.r = !col.r; garder(); dessiner(); }); b(col.s?.code ? 'Collection partagée' : WEB ? 'Relier à mon Mac' : 'Partager avec mon téléphone', partager);
   if (lc?.h?.length) b(`Remettre ${lc.h.length > 1 ? `les ${lc.h.length} cartes retirées` : 'la carte retirée'}`, () => { delete lc.h; garder(); dessiner(); });
-  if (cl !== PIKA) X.push(deuxFois('Supprimer ce classeur', 'Confirmer : supprimer ce classeur et ses cartes', () => { d.close(); for (const p of col.p.filter(p => chez(p, cl))) { delete col.e[p.k]; delete col.m[p.k]; } for (const o of [col.e, col.m]) for (const k in o) if (k.startsWith(cl + '-')) delete o[k]; col.p = col.p.filter(p => !chez(p, cl)); pre.delete(cl); col.c = col.c.filter(c => c.id !== cl); cl = PIKA; garder(); dessiner(); scrollTo(0, 0); }));
+  if (cl !== PIKA) X.push(deuxFois('Supprimer ce classeur', 'Confirmer : supprimer ce classeur et ses cartes', () => { d.close(); for (const p of col.p.filter(p => chez(p, cl))) { delete col.e[p.k]; delete col.m[p.k]; } for (const o of [col.e, col.m]) for (const k in o) if (k.startsWith(cl + '-')) delete o[k]; col.p = col.p.filter(p => !chez(p, cl)); pre.delete(cl); col.c = col.c.filter(c => c.id !== cl); cl = PIKA; garder(); dessiner(); defile.y = 0; }));
   d = fenetre(nomDe(cl), ...X);
 }
 function etagere() {
@@ -264,13 +272,13 @@ function etagere() {
     if (c.pk && !pre.has(c.id)) chargerPre(c.id).then(() => { if (v.isConnected && couvrir) poser(); ecrireTotal(); pomper(); pomperVentes(); }); }
   const p = bt(null, 'clvol neuf', nouveauClasseur); p.append(el('span', '+', { className: 'clvc' }), el('span', 'Nouveau')); r.append(p); setTimeout(() => { const a = r.querySelector('[aria-pressed=true]'); if (a) r.scrollLeft = a.offsetLeft - 60; }); return r;
 }
-function creerClasseur(n, pk) { const c = { id: 'c' + Date.now().toString(36), n: n.slice(0, 40) }; if (pk) c.pk = pk; col.c.push(c); cl = c.id; tri = 'tout'; garder(); dessiner(); scrollTo(0, 0); return c; }
+function creerClasseur(n, pk) { const c = { id: 'c' + Date.now().toString(36), n: n.slice(0, 40) }; if (pk) c.pk = pk; col.c.push(c); cl = c.id; tri = 'tout'; garder(); dessiner(); defile.y = 0; return c; }
 // Une seule barre : Pokémon, plusieurs Pokémon, série, ou simple nom pour un classeur vide
 function nouveauClasseur() {
   let d, n = 0, t = 0, premier = null; const q = el('input', null, { type: 'search', id: 'clpk', placeholder: 'Kyogre, Évolution Céleste, 25 ans…', maxLength: 90, autocomplete: 'off', spellcheck: false, enterKeyHint: 'go' }), l = el('div', null, { className: 'clliste clnouv' }), st = el('p', '', { className: 'mut', role: 'status' }), aide = 'Tape un Pokémon, plusieurs séparés par des virgules, ou une série.', g = el('form'); q.setAttribute('aria-label', 'Pokémon ou série'); st.textContent = aide;
   const libre = t => { let x = t, i = 2; while (classeurs().some(c => net(c.n) === net(x))) x = `${t} ${i++}`; return x; };
   const ligne = (nom, sous, pk, f) => { const b = bt(null, 'clligne', f), v = el('span', null, { className: 'clvc' }), w = el('span'); import('./mode.mjs').then(m => v.replaceChildren(m.couverture(el, { nom, pk }, true))).catch(() => {}); w.append(el('b', nom), el('span', sous)); b.append(v, w); return b; };
-  const creerPre = c => { const a = col.c.find(x => x.pk === c.pk); d.close(); if (a) { cl = a.id; tri = 'tout'; msg = 'Tu avais déjà ce classeur : le voici.'; dessiner(); scrollTo(0, 0); return; } msg = 'Touche les cartes que tu as.'; creerClasseur(libre(c.nom.slice(0, 36)), c.pk); };
+  const creerPre = c => { const a = col.c.find(x => x.pk === c.pk); d.close(); if (a) { cl = a.id; tri = 'tout'; msg = 'Tu avais déjà ce classeur : le voici.'; dessiner(); defile.y = 0; return; } msg = 'Touche les cartes que tu as.'; creerClasseur(libre(c.nom.slice(0, 36)), c.pk); };
   const chercheMaintenant = async () => { const moi = ++n, v = q.value.trim(); premier = null; if (v.length < 2) { l.replaceChildren(); st.textContent = aide; return; } st.textContent = 'Recherche…';
     const vide = ligne(v.slice(0, 36), 'Classeur vide, à remplir toi-même', '', () => { d.close(); creerClasseur(libre(v.slice(0, 36))); });
     try { const { choix, inconnus } = await chercher(U, v); if (moi !== n) return; const C = choix.filter(c => c.pk.length <= 78); premier = C[0] && !inconnus.length ? () => creerPre(C[0]) : null;
@@ -286,13 +294,23 @@ async function ouvrirMode() {
     poche(c) { const e = etat(c), b = bt(null, 'clpoche' + (e ? '' : tri === 'manque' ? ' manque vu' : ' manque') + (basse(c) ? ' mieux' : ''), () => fiche(c)), v = visuel(c); const im = v.querySelector('img'); if (im) { im.loading = 'eager'; im.decoding = 'sync'; } if (e) v.append(el('em', e)); b.append(v); b.setAttribute('aria-label', `${c.n}, ${c.s || ''}, ${detail(c)}. ${e ? U.CONDS[e] : 'Manquante'}`); return b; } });
 }
 const deuxFois = (t, sur, f) => bt(t, 'clbas', e => { const b = e.currentTarget; if (b.dataset.sur) return f(); b.dataset.sur = 1; b.textContent = sur; });
+// Les visuels de Poképédia pèsent 300 Ko : dans une grille, une petite version suffit
+const petite = u => u.startsWith('https://www.pokepedia.fr/images/') ? (WEB ? '' : EN_LIGNE) + '/_vercel/image?w=384&q=75&url=' + encodeURIComponent(u) : u;
 function visuel(c, grand) {
   const w = el('span', null, { className: 'climg' }), rien = () => w.replaceChildren(el('span', c.n, { className: 'clsans' })); if (!c.img && !c.ref) { rien(); return w; }
-  const i = el('img', null, { alt: '', loading: grand ? 'eager' : 'lazy', decoding: 'async', referrerPolicy: 'no-referrer' }); w.append(i);
+  const i = el('img', null, { alt: '', loading: 'eager', decoding: grand ? 'async' : 'sync', referrerPolicy: 'no-referrer' }); w.append(i);
   if (c.fx) w.append(el('span', null, { className: 'clfx fx-' + c.fx })); if (c.b) w.append(el('span', mot(c.b), { className: 'cletiq' }));
-  if (c.img) { i.onerror = () => { if (grand && i.src !== c.img) i.src = c.img; else rien(); }; i.src = grand ? c.img.replace('/low.webp', '/high.webp') : c.img; } else U.showImg(i, c.ref, !!grand, rien); return w;
+  if (c.img) { const L = [grand ? c.img.replace('/low.webp', '/high.webp') : petite(c.img), c.img]; let n = 0; i.onerror = () => { if (L[++n]) i.src = L[n]; else rien(); }; i.src = L[0]; } else U.showImg(i, c.ref, !!grand, rien); return w;
 }
+// Une carte déjà affichée est gardée telle quelle : son image ne se recharge jamais
+let POCHES = new Map(), vues = null;
 function poche(c) {
+  const k = cl + '|' + c.k, s = [etat(c), tri === 'manque', c.img, c.ref?.id, c.s, c.n, c.num, c.v, c.fx, c.b].join('|'), a = POCHES.get(k), b = a?.s === s ? a.b : pocheNeuve(c); if (a?.s === s) { const p = b.querySelector('.clprix'); ecrirePrix(c, p); chiffres.set(c.k, p); b.onclick = () => fiche(c); }
+  vues.set(k, { s, b }); return b;
+}
+// Met un contenu à jour sans toucher à ce qui n'a pas changé
+function remplacer(p, L) { const G = new Set(L); for (const x of [...p.childNodes]) if (!G.has(x)) x.remove(); let i = p.firstChild; for (const x of L) if (x === i) i = i.nextSibling; else p.insertBefore(x, i); }
+function pocheNeuve(c) {
   const e = etat(c), b = bt(null, 'clpoche' + (e ? '' : tri === 'manque' ? ' manque vu' : ' manque') + (basse(c) ? ' mieux' : ''), () => fiche(c)); b.dataset.k = c.k; const v = visuel(c); if (e) v.append(el('em', e));
   const l = el('span', null, { className: 'cllegende' }), p = el('span'); ecrirePrix(c, p); chiffres.set(c.k, p); l.append(el('b', cl === PIKA || c.pre ? c.s || 'Série inconnue' : c.n), el('span', c.pre ? `${c.n}, ${detail(c)}` : detail(c) || c.n), p); b.append(v, l);
   b.setAttribute('aria-label', `${c.n}, ${c.s || ''}, ${detail(c)}. ${e ? U.CONDS[e] : 'Manquante'}`); return b;
@@ -301,7 +319,7 @@ function fenetre(titre, ...x) {
   const d = el('dialog', null, { className: 'cldlg' }), h = el('div', null, { className: 'cldh' }), f = bt('Fermer', 'small', () => d.close()); h.append(el('h2', titre), f); d.append(h, ...x); d.setAttribute('aria-label', titre);
   d.onclose = () => { d.remove(); if (aRevoir) revoir(); }; d.onclick = e => { if (e.target === d) d.close(); }; document.body.append(d); d.showModal(); return d;
 }
-function maj(c) { const y = scrollY; dessiner(); scrollTo(0, y); [...box.querySelectorAll('.clpoche')].find(b => b.dataset.k === c.k)?.focus({ preventScroll: true }); }
+function maj(c) { const y = defile.y; dessiner(); defile.y = y; [...box.querySelectorAll('.clpoche')].find(b => b.dataset.k === c.k)?.focus({ preventScroll: true }); }
 // Recherche eBay et Cardmarket de la version exacte
 function liens(c, e) {
   const v = c.v || '', x = [[/sans holo/, 'logo non holo'], [/^Tampon Détective/, 'stamp'], [/^Code/, v.replace('Code ', '')], [/2020, tampon/, 'académie combat'], [/2022, tampon/, 'académie combat'], [/dos japonais/, 'world collection'], [/dos anglais/, 'world collection'], [/Toys/, 'toys r us'], [/Play!/, 'play pokemon'], [/Jumbo/, 'jumbo'], [/Cosmos/, 'cosmos'], [/Cracked/, 'cracked ice'], [/Water/, 'water web'], [/calendrier/, 'calendrier'], [/Journée/, 'pokemon day'], [/Copain/, 'copain ball'], [/Poké Ball/, 'poke ball'], [/Master Ball/, 'master ball'], [/Love Ball/, 'love ball'], [/Rapide/, 'rapide ball'], [/Sombre/, 'sombre ball'], [/Rocket$/, 'team rocket'], [/Reverse Énergie/, 'energie'], [/Horizons/, 'horizons'], [/Avant-première/, 'avant premiere'], [/Ligue/, 'ligue'], [/Professeur/, 'professeur'], [/flocon/, 'flocon'], [/queue de/, 'world collection'], [/Winner/, 'winner'], [/Ensemble/, 'pokemon ensemble'], [/20 ans/, 'stamp 20 ans'], [/^Tampon Pokémon GO/, 'stamp']].find(([r]) => r.test(v) && !/^Offerte/.test(v));
@@ -382,7 +400,7 @@ function creer() {
   const n = ch('Nom', t(pika ? cat.nom : '', '')), s = ch('Série', t('', 'Promo SM')), u = ch('Numéro', t('', 'SM109')), v = ch('Version', t('', 'Reverse, stamp King Jouet…')), z = el('select'); if (pika) { ch('Ranger dans', z); cat.sections.forEach(x => z.append(el('option', x.t, { value: x.id }))); if (cat.sections.some(x => x.id === 'excl')) z.value = 'excl'; }
   const e = ch('État', el('select')); e.append(el('option', 'Je ne l\'ai pas', { value: '' })); for (const k in U.CONDS) e.append(el('option', U.CONDS[k], { value: k })); e.value = 'NM'; const i = ch('Photo (facultatif)', el('input', null, { type: 'file', accept: 'image/*' })), er = el('p', '', { className: 'bad', role: 'alert' }), ok = el('button', 'Ajouter au classeur', { type: 'submit', className: 'main' }); f.append(er, ok); n.required = true; let d;
   f.onsubmit = async ev => { ev.preventDefault(); ok.disabled = true; er.textContent = ''; let img; try { if (i.files[0]) img = await reduire(i.files[0]); } catch { er.textContent = 'Cette photo est illisible. Essaie avec une autre.'; ok.disabled = false; return; }
-    const c = { k: 'p' + Date.now().toString(36), n: n.value.trim(), s: s.value.trim(), num: u.value.trim(), v: v.value.trim(), sec: z.value || '', perso: 1 }; if (!pika) c.cl = cl; if (img) c.img = img; col.p.push(c); if (e.value) col.e[c.k] = e.value; const bon = garder(); d.close(); tri = 'tout'; dessiner(); if (bon) [...box.querySelectorAll('.clpoche')].find(b => b.dataset.k === c.k)?.scrollIntoView({ block: 'center' }); else scrollTo(0, 0); };
+    const c = { k: 'p' + Date.now().toString(36), n: n.value.trim(), s: s.value.trim(), num: u.value.trim(), v: v.value.trim(), sec: z.value || '', perso: 1 }; if (!pika) c.cl = cl; if (img) c.img = img; col.p.push(c); if (e.value) col.e[c.k] = e.value; const bon = garder(); d.close(); tri = 'tout'; dessiner(); if (bon) [...box.querySelectorAll('.clpoche')].find(b => b.dataset.k === c.k)?.scrollIntoView({ block: 'center' }); else defile.y = 0; };
   d = fenetre('Nouvelle carte', f);
 }
 
@@ -437,12 +455,12 @@ function nettoyer(o) {
   const p = liste(o.p).filter(c => c && typeof c.k === 'string' && /^[px]/.test(c.k) && K.test(c.k)).map(c => { const y = { k: c.k, n: x(c.n) || cat.nom, s: x(c.s), num: x(c.num), v: x(c.v), sec: x(c.sec), perso: 1 }; if (c.q) y.q = x(c.q); if (typeof c.img === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(c.img)) y.img = c.img; if (I.has(c.cl)) y.cl = c.cl; if (typeof c.id === 'string' && /^[\w.-]{1,40}$/.test(c.id)) { y.id = c.id; y.lang = /^[a-z-]{2,5}$/i.test(c.lang) ? c.lang : 'fr'; y.pv = [1, 2].includes(c.pv) ? c.pv : 0; const im = c.ref?.image; y.ref = { id: c.id, localId: x(c.ref?.localId) }; if (typeof im === 'string' && im.startsWith('https://assets.tcgdex.net/')) y.ref.image = im.slice(0, 200); } return y; });
   // Cartes gradées et objets scellés
   const R = (i) => typeof i === 'string' && /^[\w.-]{1,40}$/.test(i), photo = v => typeof v === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(v), num = (v, a, b) => +v >= a && +v <= b ? +v : 0;
-  const O = liste(o.o).filter(c => c && typeof c.k === 'string' && /^[gs]\w{1,40}$/.test(c.k)).map(c => { const y = { k: c.k, n: x(c.n) || 'Sans nom' }, g = c.k[0] === 'g'; for (const k of ['s', 'num', 'v']) if (c[k]) y[k] = x(c[k]); if (num(c.a, .01, 1e7)) y.a = U.cents(+c.a); if (photo(c.img)) { y.img = c.img; if (num(c.r, .4, 2)) y.r = +c.r; }
+  const O = liste(o.o).filter(c => c && typeof c.k === 'string' && /^[gs]\w{1,40}$/.test(c.k)).map(c => { const y = { k: c.k, n: x(c.n) || 'Sans nom' }, g = c.k[0] === 'g'; for (const k of ['s', 'num', 'v']) if (c[k]) y[k] = x(c[k]); if (num(c.a, .01, 1e7)) y.a = U.cents(+c.a); if (photo(c.img)) { y.img = c.img; if (num(c.r, .4, 2)) y.r = +c.r; if (Array.isArray(c.cq) && c.cq.length === 8 && c.cq.every(v => typeof v === 'number' && v >= 0 && v <= 1)) y.cq = c.cq; }
     if (g) { y.so = SC.societe(c.so); y.no = SC.NOTES.includes(c.no) ? c.no : '1'; if (typeof c.ce === 'string' && /^[\w-]{1,16}$/.test(c.ce)) y.ce = c.ce; if (typeof c.ver === 'string' && /^[\w-]{1,40}$/.test(c.ver)) y.ver = c.ver; if (R(c.id)) { y.id = c.id; const im = c.ref?.image; y.ref = { id: c.id, localId: x(c.ref?.localId) }; if (typeof im === 'string' && im.startsWith('https://assets.tcgdex.net/')) y.ref.image = im.slice(0, 200); } }
-    else { y.t = Object.hasOwn(SC.GENRES, c.t) ? c.t : 'autre'; y.q = Math.round(num(c.q, 1, 999)) || 1; y.e = Object.hasOwn(SC.ETATS, c.e) ? c.e : 'neuf'; if (typeof c.vp === 'string' && /^(\/photos\/sc-\d+\.webp|[0-9a-f]\/[0-9a-f]{2}\/[\w%.()!&+,-]{3,220})$/.test(c.vp)) y.vp = c.vp; if (typeof c.nt === 'string' && c.nt.trim()) y.nt = c.nt.slice(0, 160); if (R(c.ref?.id)) { const im = c.ref.image; y.ref = { id: c.ref.id, localId: x(c.ref.localId) }; if (typeof im === 'string' && im.startsWith('https://assets.tcgdex.net/')) y.ref.image = im.slice(0, 200); } if (Number.isInteger(c.i) && Math.abs(c.i) < 1e9 && c.i) y.i = c.i; const b = (Array.isArray(c.b) ? c.b : []).slice(0, 12).filter(a => Array.isArray(a) && typeof a[0] === 'string' && num(a[1], 1, 99)).map(a => [x(a[0]), Math.round(+a[1])]); if (b.length) y.b = b; const df = (Array.isArray(c.df) ? c.df : []).slice(0, 6).filter(a => a && /^[argdhb]$/.test(a.f)).map(a => ({ f: a.f, u: num(a.u, 0, 1), v: num(a.v, 0, 1), t: String(a.t || 'Défaut').slice(0, 60), ...(photo(a.img) ? { img: a.img } : {}) })); if (df.length) y.df = df; } if (y.k[0] === 'g') { const m3 = (Array.isArray(c.m3) ? c.m3 : []).filter(photo).slice(0, 2); if (m3.length) { y.m3 = m3; const hd = (Array.isArray(c.hd) ? c.hd : []).slice(0, 2).map(i => /^[0-9a-f]{32}$/.test(i) ? i : ''); if (hd.some(Boolean)) y.hd = hd; } } return y; });
+    else { y.t = Object.hasOwn(SC.GENRES, c.t) ? c.t : 'autre'; y.q = Math.round(num(c.q, 1, 999)) || 1; y.e = Object.hasOwn(SC.ETATS, c.e) ? c.e : 'neuf'; if (typeof c.vp === 'string' && /^(\/photos\/sc-\d+\.webp|[0-9a-f]\/[0-9a-f]{2}\/[\w%.()!&+,-]{3,220})$/.test(c.vp)) y.vp = c.vp; if (typeof c.nt === 'string' && c.nt.trim()) y.nt = c.nt.slice(0, 160); if (R(c.ref?.id)) { const im = c.ref.image; y.ref = { id: c.ref.id, localId: x(c.ref.localId) }; if (typeof im === 'string' && im.startsWith('https://assets.tcgdex.net/')) y.ref.image = im.slice(0, 200); } if (Number.isInteger(c.i) && Math.abs(c.i) < 1e9 && c.i) y.i = c.i; const b = (Array.isArray(c.b) ? c.b : []).slice(0, 12).filter(a => Array.isArray(a) && typeof a[0] === 'string' && num(a[1], 1, 99)).map(a => [x(a[0]), Math.round(+a[1])]); if (b.length) y.b = b; const df = (Array.isArray(c.df) ? c.df : []).slice(0, 12).filter(a => a && /^[argdhb]$/.test(a.f)).map(a => ({ f: a.f, u: num(a.u, 0, 1), v: num(a.v, 0, 1), t: String(a.t || 'Défaut').slice(0, 60), ...(photo(a.img) ? { img: a.img } : {}) })); if (df.length) y.df = df; } if (y.k[0] === 'g') { const m3 = (Array.isArray(c.m3) ? c.m3 : []).filter(photo).slice(0, 2); if (m3.length) { y.m3 = m3; const hd = (Array.isArray(c.hd) ? c.hd : []).slice(0, 2).map(i => /^[0-9a-f]{32}$/.test(i) ? i : ''); if (hd.some(Boolean)) y.hd = hd; } } return y; });
   return { e, m, d: j, c, p, o: O, ...(o.t ? { t: 1 } : {}) };
 }
 function recevoir(t) {
   let r; try { r = decoder(t); } catch { fenetre('Lien illisible', el('p', 'Le lien est incomplet. Recopie-le en entier depuis l\'autre appareil.')); return; }
-  const n = Object.keys(r.e).length; let d; d = fenetre('Recevoir une collection', el('p', `Ce lien contient ${pl(n, 'carte')} avec ${n > 1 ? 'leur' : 'son'} état. Elles s'ajoutent aux tiennes. Si une carte est des deux côtés, c'est l'état du lien qui est gardé.`), bt('Ajouter à ma collection', 'main', () => { Object.assign(col.e, r.e); Object.assign(col.m, r.m); Object.assign(col.d, r.d); for (const c of r.c) if (!col.c.some(p => p.id === c.id)) col.c.push(c); for (const c of r.p) if (!col.p.some(p => p.k === c.k)) col.p.push(c); for (const c of r.o) if (!col.o.some(p => p.k === c.k)) col.o.push(c); if (garder()) msg = 'Collection reçue.'; d.close(); dessiner(); scrollTo(0, 0); }));
+  const n = Object.keys(r.e).length; let d; d = fenetre('Recevoir une collection', el('p', `Ce lien contient ${pl(n, 'carte')} avec ${n > 1 ? 'leur' : 'son'} état. Elles s'ajoutent aux tiennes. Si une carte est des deux côtés, c'est l'état du lien qui est gardé.`), bt('Ajouter à ma collection', 'main', () => { Object.assign(col.e, r.e); Object.assign(col.m, r.m); Object.assign(col.d, r.d); for (const c of r.c) if (!col.c.some(p => p.id === c.id)) col.c.push(c); for (const c of r.p) if (!col.p.some(p => p.k === c.k)) col.p.push(c); for (const c of r.o) if (!col.o.some(p => p.k === c.k)) col.o.push(c); if (garder()) msg = 'Collection reçue.'; d.close(); dessiner(); defile.y = 0; }));
 }

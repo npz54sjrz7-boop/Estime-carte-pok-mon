@@ -48,7 +48,7 @@ function tete(n) {
   if (S.avant && !peu && S.avant.faux !== faux) s.append(el('p', `Ton scan précédent de cette carte disait l'inverse (« ${S.avant.t} »). Fais-en un troisième, avec une bonne lumière, pour départager.`, { className: 'vferr' }));
   if (faux && !peu) s.append(el('p', 'Plusieurs points peuvent sembler normaux plus bas : une bonne contrefaçon en réussit beaucoup. C\'est ce verdict qui compte.', { className: 'vfmax' }));
   s.append(el('p', `Estimation, pas une garantie. ${n.couv} % des comparaisons ont pu être faites.`, { className: 'vfmax' })); if (erreur) s.append(el('p', erreur, { className: 'vferr' }));
-  const b = el('div', null, { className: 'bar' }); if (possible() && U.web) b.append(bt('Refaire le scan', 'sun', () => lancer())); b.append(bt('Autre carte', '', () => { S = vierge(S.type); R = {}; run++; erreur = ''; garder(); dessiner(); scrollTo(0, 0); })); s.append(b); return s;
+  const b = el('div', null, { className: 'bar' }); if (possible() && U.web) b.append(bt('Refaire le scan', 'sun', () => lancer())); b.append(bt('Autre carte', '', () => { S = vierge(S.type); R = {}; run++; erreur = ''; garder(); dessiner(); defile.y = 0; })); s.append(b); return s;
 }
 const PHOTO = { id: 'recto', recto: 'recto', dos: 'dos', loupe: 'texte', reflets: 'reflet', matiere: 'tranche', etiq: 'qr', sachet: 'sachet' };
 // Un verdict, un seul pourcentage : les rubriques disent seulement ce qu'elles ont vu
@@ -65,12 +65,12 @@ function copies(a) { const s = el('section', null, { className: 'vfcop' }), u = 
 function certif() {
   const s = el('section'), g = S.grad && GRADEURS[S.grad]; s.append(el('h2', 'La photo du certificat')); if (!g && S.grad) { s.append(el('p', `${nomSoc(S.grad)} : je ne connais pas sa page de vérification. Cherche son site officiel toi-même, sans passer par le QR code.`)); return s; } if (!g) { s.append(el('p', 'Je n\'ai pas reconnu la société de gradation sur l\'étiquette. Refais l\'étape de l\'étiquette.')); return s; }
   const q = S.num.replace(/[^\w-]/g, ''), l = el('a', `Ouvrir le certificat ${nomSoc(S.grad)}`, { className: 'vflien', target: '_blank', rel: 'noopener', href: /\/$/.test(g[0]) && q && S.grad !== 'PCA' ? g[0] + encodeURIComponent(q) : g[0] }), b = el('div', null, { className: 'vfs' });
-  for (const [t, v, c] of [['Même carte', 1, 'ok'], ['Différente', 0, 'non']]) { const x = bt(t, c, () => { S.rep.certmarques = { v, txt: v ? 'même carte que sur la photo officielle.' : 'ce n\'est pas la carte de la photo officielle.' }; garder(); const y = scrollY; dessiner(); scrollTo(0, y); }); x.setAttribute('aria-pressed', S.rep.certmarques?.v === v); b.append(x); }
+  for (const [t, v, c] of [['Même carte', 1, 'ok'], ['Différente', 0, 'non']]) { const x = bt(t, c, () => { S.rep.certmarques = { v, txt: v ? 'même carte que sur la photo officielle.' : 'ce n\'est pas la carte de la photo officielle.' }; garder(); const y = defile.y; dessiner(); defile.y = y; }); x.setAttribute('aria-pressed', S.rep.certmarques?.v === v); b.append(x); }
   s.append(el('p', `Ces sites bloquent les robots : c'est la seule chose que tu dois regarder toi-même.${q ? ' Numéro : ' + q + '.' : ''}`), l, el('p', 'Les mêmes petits défauts, le même centrage ?', { className: 'vfqu' }), b); return s;
 }
 function reference() {
   const s = el('section'), r = refs(), k = cleRef(), n = (r[k] || []).length; s.append(el('h2', 'Tes cartes authentiques servent de référence'), el('p', `Aucune base publique ne contient les reflets de chaque carte. Quand tu es certain qu'une carte est authentique, garde ses reflets : l'appli y comparera les suivantes de la même série. ${n ? `${n} en mémoire pour ${S.carte.serie}.` : `Rien en mémoire pour ${S.carte.serie}.`}`));
-  const b = bt(S.gardee ? 'Référence gardée' : 'Carte authentique, garder comme référence', '', () => { (r[k] ??= []).push(S.reflet.signe); r[k] = r[k].slice(-6); try { localStorage.setItem('pk-ref', JSON.stringify(r)); S.gardee = true; garder(); } catch {} const y = scrollY; dessiner(); scrollTo(0, y); }); b.disabled = !!S.gardee; s.append(b); return s;
+  const b = bt(S.gardee ? 'Référence gardée' : 'Carte authentique, garder comme référence', '', () => { (r[k] ??= []).push(S.reflet.signe); r[k] = r[k].slice(-6); try { localStorage.setItem('pk-ref', JSON.stringify(r)); S.gardee = true; garder(); } catch {} const y = defile.y; dessiner(); defile.y = y; }); b.disabled = !!S.gardee; s.append(b); return s;
 }
 function limites() {
   const d = el('details'), s = el('section', null, { className: 'vfnote' }), u = el('ul'); for (const e of ETAPES) for (const k of e.l) if (k.ou.split(' ').includes(S.type) && !MESURES[S.type].includes(k.id)) u.append(el('li', k.t));
@@ -82,7 +82,7 @@ let rd; const refDos = () => rd ??= image(DOS).then(r => { if (!r) rd = null; re
 async function lancer(seul) {
   erreur = ''; let p; try { p = await scanner(seul || SCAN[S.type].map(e => ({ ...e })), { el, lireQR: A.lireQR, dos: await refDos() }); } catch (x) { erreur = x.message; return dessiner(); }
   if (!p) return; if (!Object.keys(p).length) { erreur = 'Aucune étape n\'a été filmée.'; return dessiner(); }
-  if (!seul) { const c = S.carte, t = S.type, n = S.fait && c ? A.noter(t, cx(), S.rep) : null, av = n?.score != null && n.ton !== 'vide' ? { faux: n.score < 50, t: n.titre } : null; S = { ...vierge(t), carte: c, choisie: !!c, avant: av }; R = {}; } S.gardee = false; analyser(p); scrollTo(0, 0);
+  if (!seul) { const c = S.carte, t = S.type, n = S.fait && c ? A.noter(t, cx(), S.rep) : null, av = n?.score != null && n.ton !== 'vide' ? { faux: n.score < 50, t: n.titre } : null; S = { ...vierge(t), carte: c, choisie: !!c, avant: av }; R = {}; } S.gardee = false; analyser(p); defile.y = 0;
 }
 const dire = t => { etat = t; dessiner(); return A.pause(); };
 async function image(urls) { for (const u of urls) try { const q = await fetch(u, { cache: 'force-cache', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(15000) }), b = await q.blob(); if (/^image/.test(b.type)) return { b: await createImageBitmap(b), u }; } catch {} return null; }

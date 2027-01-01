@@ -3,12 +3,12 @@
 import { image, toile } from './boite.mjs';
 const BASE = 'https://www.pokepedia.fr/images/';
 export const DOS = 'https://www.pokepedia.fr/images/thumb/a/a0/Verso_d%27une_carte_JCC.png/500px-Verso_d%27une_carte_JCC.png'; // le vrai dos d'une carte
-export const adresse = (v, l) => { if (v[0][0] === '/') return v[0]; const f = v[0].slice(v[0].lastIndexOf('/') + 1); return v[1] > l ? `${BASE}thumb/${v[0]}/${l}px-${f}` : BASE + v[0]; };
+export const adresse = (v, l) => { if (v[0][0] === '/' || v[0].startsWith('data:')) return v[0]; const f = v[0].slice(v[0].lastIndexOf('/') + 1); return v[1] > l ? `${BASE}thumb/${v[0]}/${l}px-${f}` : BASE + v[0]; };
 const gardees = new Map();
 function lire(u) { if (!gardees.has(u)) { gardees.set(u, image(u).catch(e => { gardees.delete(u); throw e; })); if (gardees.size > 60) gardees.delete(gardees.keys().next().value); } return gardees.get(u); }
-const points = (i, l = i.width) => { const h = Math.round(i.height * l / i.width), c = toile(l, h, g => g.drawImage(i, 0, 0, l, h)); return { l, h, d: c.getContext('2d').getImageData(0, 0, l, h).data }; };
+export const points = (i, l = i.width) => { const h = Math.round(i.height * l / i.width), c = toile(l, h, g => g.drawImage(i, 0, 0, l, h)); return { l, h, d: c.getContext('2d').getImageData(0, 0, l, h).data }; };
 // Redresse le quadrilatère q (coins haut gauche, haut droit, bas droit, bas gauche, de 0 à 1) dans un rectangle de L sur H
-function redresser(P, q, L, H) {
+export function redresser(P, q, L, H) {
   const [a, b, c, d] = [0, 1, 2, 3].map(i => [q[i * 2] * P.l, q[i * 2 + 1] * P.h]), x1 = b[0] - c[0], x2 = d[0] - c[0], x3 = a[0] - b[0] + c[0] - d[0], y1 = b[1] - c[1], y2 = d[1] - c[1], y3 = a[1] - b[1] + c[1] - d[1], k = x1 * y2 - x2 * y1, g = (x3 * y2 - x2 * y3) / k, h = (x1 * y3 - x3 * y1) / k, A = b[0] - a[0] + g * b[0], B = d[0] - a[0] + h * d[0], D = b[1] - a[1] + g * b[1], E = d[1] - a[1] + h * d[1];
   return toile(L, H, ctx => { const o = ctx.createImageData(L, H), T = o.data, S = P.d, W = P.l; for (let y = 0, n = 0; y < H; y++) for (let x = 0; x < L; x++, n += 4) { const u = (x + .5) / L, v = (y + .5) / H, w = g * u + h * v + 1, X = Math.max(0, Math.min(W - 1.01, (A * u + B * v + a[0]) / w - .5)), Y = Math.max(0, Math.min(P.h - 1.01, (D * u + E * v + a[1]) / w - .5)), i = X | 0, j = Y | 0, p = X - i, r = Y - j, m = (j * W + i) * 4, z = m + W * 4; for (let e = 0; e < 4; e++) T[n + e] = (S[m + e] * (1 - p) + S[m + 4 + e] * p) * (1 - r) + (S[z + e] * (1 - p) + S[z + 4 + e] * p) * r; } ctx.putImageData(o, 0, 0); combler(ctx, L, H); });
 }
@@ -31,7 +31,7 @@ const logo = urlDe => lire(urlDe(LOGO)).catch(() => null);
 function matiere(i, z, n = 7) { const a = toile(n, n, g => { g.imageSmoothingQuality = 'high'; g.drawImage(i, z[0] * i.width, z[1] * i.height, Math.max(1, z[2] * i.width), Math.max(1, z[3] * i.height), 0, 0, n, n); }); return toile(64, 64, g => { g.imageSmoothingQuality = 'high'; g.drawImage(a, .5, .5, n - 1, n - 1, 0, 0, 64, 64); }); }
 const moyenne = c => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let r = [0, 0, 0]; for (let i = 0; i < d.length; i += 4) for (let k = 0; k < 3; k++) r[k] += d[i + k]; return r.map(x => x / (d.length / 4)); };
 // La couleur la plus vive et la plus présente d'une image
-function vive(i) { const d = toile(40, 40, g => g.drawImage(i, 0, 0, 40, 40)).getContext('2d').getImageData(0, 0, 40, 40).data, S = Array.from({ length: 12 }, () => [0, 0, 0, 0]); for (let k = 0; k < d.length; k += 4) { const [a, b, c] = [d[k], d[k + 1], d[k + 2]], M = Math.max(a, b, c), m = Math.min(a, b, c), e = M - m; if (e < 50) continue; const h = M === a ? ((b - c) / e + 6) % 6 : M === b ? (c - a) / e + 2 : (a - b) / e + 4, s = S[Math.floor(h * 2) % 12]; s[0] += a * e; s[1] += b * e; s[2] += c * e; s[3] += e; } const s = S.sort((a, b) => b[3] - a[3])[0]; return s[3] ? toile(4, 4, g => { g.fillStyle = `rgb(${s.slice(0, 3).map(x => x / s[3] | 0).join(',')})`; g.fillRect(0, 0, 4, 4); }) : null; }
+export function vive(i) { const d = toile(40, 40, g => g.drawImage(i, 0, 0, 40, 40)).getContext('2d').getImageData(0, 0, 40, 40).data, S = Array.from({ length: 12 }, () => [0, 0, 0, 0]); for (let k = 0; k < d.length; k += 4) { const [a, b, c] = [d[k], d[k + 1], d[k + 2]], M = Math.max(a, b, c), m = Math.min(a, b, c), e = M - m; if (e < 50) continue; const h = M === a ? ((b - c) / e + 6) % 6 : M === b ? (c - a) / e + 2 : (a - b) / e + 4, s = S[Math.floor(h * 2) % 12]; s[0] += a * e; s[1] += b * e; s[2] += c * e; s[3] += e; } const s = S.sort((a, b) => b[3] - a[3])[0]; return s[3] ? toile(4, 4, g => { g.fillStyle = `rgb(${s.slice(0, 3).map(x => x / s[3] | 0).join(',')})`; g.fillRect(0, 0, 4, 4); }) : null; }
 const clarte = c => c[0] * .3 + c[1] * .59 + c[2] * .11;
 function lignes(g, s, l) { const R = []; let a = ''; for (const m of s.split(' ')) { const b = a ? a + ' ' + m : m; if (a && g.measureText(b).width > l) { R.push(a); a = m; } else a = b; } return a ? [...R, a] : R; }
 // Le titre imprimé : blanc cerné de noir, comme sur les vraies boîtes
@@ -71,7 +71,7 @@ export async function dosRefait(av, T, o, urlDe) {
 const rogner = ([ax, ay, bx, by, cx, cy, dx, dy], k = .05) => { const m = (a, b) => a + (b - a) * k; return [m(ax, bx), m(ay, by), m(bx, ax), m(by, ay), m(cx, dx), m(cy, dy), m(dx, cx), m(dy, cy)]; };
 // Rend { av, co, poly, decoupe } : les toiles à poser. urlDe relaie l'adresse de l'image.
 export async function habiller(v, genre, net, urlDe, T = [1, 1, .3], nom = '') {
-  const [i, lo] = await Promise.all([lire(urlDe(adresse(v, net ? 1000 : 300))), logo(urlDe)]), H = net ? 900 : 380, dim = r => r > 1 ? [H, Math.round(H / r)] : [Math.round(H * r), H];
+  const [i, lo] = await Promise.all([lire(urlDe(adresse(v, net ? 1000 : 500))), logo(urlDe)]), H = net ? 900 : 560, dim = r => r > 1 ? [H, Math.round(H / r)] : [Math.round(H * r), H];
   if (v[3]) { const P = points(i), [L, h] = dim(v[2]), av = redresser(P, v[3], L, h); return { av, co: bords(av, v[4] && redresser(P, rogner(v[4]), net ? 320 : 128, net ? 640 : 256), T, genre, lo, nom) }; }
   const c = contour(i), b = c?.b || [0, 0, 1, 1], [L, h] = dim(c?.r || i.width / i.height), coupe = genre === 'blister', av = toile(L, h, g => { g.drawImage(i, b[0] * i.width, b[1] * i.height, b[2] * i.width, b[3] * i.height, 0, 0, L, h); if (!coupe) combler(g, L, h); });
   return { av, co: genre === 'booster' || coupe ? null : bords(av, null, T, genre, lo, nom), poly: c && genre !== 'booster' && !coupe ? aretes(c.E) : null, decoupe: coupe };

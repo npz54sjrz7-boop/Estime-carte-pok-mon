@@ -2,7 +2,9 @@
 // Chaque appareil garde aussi une copie de la dernière version commune (s.base). En la comparant à la sienne et à celle
 // en ligne, on sait ce qui a changé de chaque côté : rien ne se perd, même après des changements hors connexion.
 
-export const sig = s => { let h = 7; for (let i = 0; i < s.length; i++) h = h * 31 + s.charCodeAt(i) | 0; return s.length + ':' + h; };
+// Le résumé d'une photo est gardé : la relire en entier à chaque changement bloquait l'écran du téléphone
+const SIGS = new Map(), calc = s => { let h = 7; for (let i = 0; i < s.length; i++) h = h * 31 + s.charCodeAt(i) | 0; return s.length + ':' + h; };
+export const sig = s => { if (s.length < 5000) return calc(s); let r = SIGS.get(s); if (!r) { if (SIGS.size > 300) SIGS.clear(); SIGS.set(s, r = calc(s)); } return r; };
 
 const resume = x => x.img ? { ...x, img: sig(x.img) } : x, ligne = x => Object.entries({ ...resume(x), ...(x.df ? { df: x.df.map(resume) } : {}), ...(x.m3 ? { m3: x.m3.map(sig) } : {}) }).filter(([, v]) => v !== undefined && v !== '').sort(([a], [b]) => a < b ? -1 : 1);
 // Collection mise à plat : une ligne par état, prix noté, carte ajoutée et classeur. Une photo y est résumée.
