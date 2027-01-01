@@ -190,18 +190,19 @@ nav{background:#ffffffc7;-webkit-backdrop-filter:blur(18px) saturate(1.7);backdr
 @media(max-width:699px){nav{--pr:21px;--pf:linear-gradient(#ffe678,#ffd42a 60%);--po:inset 0 1px 0 #ffffffd9,inset 0 -1px 0 #ffffff66,0 3px 12px #0000004d;--pt:#17171c;--vf:linear-gradient(#ffffff57,#ffffff24);--vo:inset 0 1px 1px #ffffffb3,inset 0 0 0 1px #ffffff4d;--vt:var(--sun);touch-action:none;background:#17171cd6;box-shadow:inset 0 1px 0 #ffffff40,inset 0 0 0 1px #ffffff1a,0 10px 30px #17171c59}nav button,nav button[aria-current=page]{color:#c9c9d1}}
 @media(prefers-reduced-motion:reduce){.bulle{transition:none!important}}@media(prefers-reduced-transparency:reduce){nav{background:#fff}}@media(prefers-reduced-transparency:reduce) and (max-width:699px){nav{background:#17171c}}
 
-@media(max-width:680px){html,body{height:100%;min-height:0;overflow:hidden;overscroll-behavior:none}body{position:fixed;inset:0}#page{position:absolute;inset:0;overflow:hidden auto;-webkit-overflow-scrolling:touch;overscroll-behavior-y:contain}nav{z-index:7}}
+/* --ht : la vraie hauteur de l'écran, quand l'iPhone en annonce une trop courte (voir defile) */
+@media(max-width:680px){html,body{height:var(--ht,100%);min-height:0;overflow:hidden;overscroll-behavior:none}body{position:fixed;inset:0}.plein body{position:absolute;bottom:auto}.plein body::before{bottom:auto;height:var(--ht)}.plein nav{position:absolute}#page{position:absolute;inset:0;overflow:hidden auto;-webkit-overflow-scrolling:touch;overscroll-behavior-y:contain}nav{z-index:7}}
 /* Téléphone : rien ne touche les bords, et l'iPhone ne zoome plus en touchant un champ (il le fait sous 16 px) */
 html{touch-action:manipulation}
 @media(max-width:699px),(pointer:coarse){input,select,textarea{font-size:16px!important}}
-.mc,.vsc,#livedlg{position:fixed;inset:0;height:auto}
+.mc,.vsc,#livedlg{position:fixed;inset:0;height:var(--ht,auto)}
 .vschaut,.vscbas,.lvtop,.lvbot,.mchaut,.mcbas{padding-left:max(18px,env(safe-area-inset-left));padding-right:max(18px,env(safe-area-inset-right))}
 .cldlg{margin:auto;width:min(440px,calc(100vw - 32px));max-height:calc(100dvh - 40px - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
 .large{margin:12px 0 0;font-size:.86rem;color:var(--mut);text-align:center}.large a{display:inline-flex;align-items:center;min-height:44px;padding:0 8px;color:var(--ink);font-weight:600}
 .clrappel{border:2px solid #f4c430;margin-top:14px}.clrappel p{margin:6px 0 14px}.cletat{margin:12px 4px 10px;font-size:.88rem}.clqr{display:block;width:220px;max-width:100%;margin:6px auto 14px;background:#fff;padding:12px;border-radius:14px;image-rendering:pixelated}
 @media(max-width:699px){
-main{padding:6px max(16px,env(safe-area-inset-right)) calc(104px + max(16px,env(safe-area-inset-bottom))) max(16px,env(safe-area-inset-left))}
-nav{left:max(16px,env(safe-area-inset-left))!important;right:max(16px,env(safe-area-inset-right))!important;bottom:max(16px,calc(env(safe-area-inset-bottom) + 4px));max-width:480px;margin:0 auto}
+main{padding:6px max(16px,env(safe-area-inset-right)) calc(92px + max(16px,env(safe-area-inset-bottom))) max(16px,env(safe-area-inset-left))}
+nav{left:max(16px,env(safe-area-inset-left))!important;right:max(16px,env(safe-area-inset-right))!important;bottom:max(12px,calc(env(safe-area-inset-bottom) - 14px));max-width:480px;margin:0 auto}
 nav button{min-width:0;white-space:nowrap;font-size:clamp(.54rem,2.6vw,.7rem)!important}}
 </style>
 <meta name="theme-color" content="#f7f7f9">
@@ -330,6 +331,11 @@ const defile=(()=>{const P=document.getElementById('page'),N=document.querySelec
   addEventListener('scroll',()=>{t=Date.now()},{capture:true,passive:true});
   // Le clavier de l'iPhone pousse parfois toute la page vers le haut : elle revient à sa place
   addEventListener('focusout',()=>setTimeout(()=>{if(M.matches&&!/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName))scrollTo(0,0)},60));
+  // Ouverte depuis l'écran d'accueil, l'appli passe sous l'heure mais iOS retire cette bande de la hauteur : il restait un vide en bas
+  const R=document.documentElement,haut=()=>{const e=document.createElement('i');e.style.cssText='position:fixed;visibility:hidden;padding-top:env(safe-area-inset-top)';document.body.append(e);const v=parseFloat(getComputedStyle(e).paddingTop)||0;e.remove();return v},
+    taille=()=>{const ok=navigator.standalone===true&&M.matches&&innerWidth<innerHeight&&haut()>20;R.classList.toggle('plein',ok);ok?R.style.setProperty('--ht',Math.max(screen.width,screen.height)+'px'):R.style.removeProperty('--ht')};
+  taille();for(const e of ['resize','pageshow','orientationchange'])addEventListener(e,()=>{taille();setTimeout(taille,400)});
+  addEventListener('scroll',()=>{if(M.matches&&window.scrollY&&!/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName))scrollTo(0,0)},{passive:true});
   const d={get y(){return M.matches?P.scrollTop:window.scrollY},set y(v){if(M.matches)P.scrollTop=v;else scrollTo(0,v)},bouge:()=>Date.now()-t<350};mettre();M.addEventListener('change',mettre);return window.defile=d})();
 const store=(k,v)=>{saveCarnet();try{localStorage.setItem(k,JSON.stringify(v));return true}catch{return carnet.ok}};
 // Application Mac : lot, historique et réglages sont aussi écrits dans un fichier, à chaque changement
