@@ -1,0 +1,29 @@
+// Ce que contient chaque produit scellé français : les boosters de chaque série et la carte promo.
+// contenus.json : p = [nom, type, [[série, nombre]], total, promos, nombre de boutiques (0 : Poképédia), illustration], i = numéro Cardmarket → p, r = boosters par type et par série, a = illustration de chaque série
+let D = null, attente = null, parMots = null;
+const net = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/œ/g, 'oe').replace(/[^a-z0-9+]+/g, ' ').trim();
+const VIDES = new Set('coffret boite pokebox tin tins box collection pokemon de du des la le les l d avec et en au aux a un une fr francais scelle neuf jcc tripack blister pin pins s dresseur elite etb'.split(' ')), mots = t => [...new Set(net(t).split(' ').filter(m => m && !VIDES.has(m)))].sort();
+export const pret = () => !!D;
+export function charger() { return attente ??= fetch('/contenus.json').then(r => { if (!r.ok) throw Error(r.status); return r.json(); }).then(d => { parMots = new Map(); d.p.forEach((p, i) => { const k = mots(p[0]).join(' '); parMots.set(k, [...(parMots.get(k) || []), i]); }); D = d; }).catch(e => { attente = null; throw e; }); }
+const carte = a => a && { id: a[0], localId: a[1], image: 'https://assets.tcgdex.net/fr/' + a[3], nom: a[2] };
+function fiche(x) {
+  if (!D) return null; if (x.i > 0 && D.i[x.i] !== undefined) return D.p[D.i[x.i]];
+  const k = mots(x.n).join(' '), L = k ? (parMots.get(k) || []).filter(i => D.p[i][1] === x.t) : []; return L.length === 1 ? D.p[L[0]] : null;
+}
+// Le vrai nom français du produit, quand son numéro Cardmarket est relié à sa fiche
+let seuls = null;
+export const nomExact = i => { const n = D && i > 0 ? D.i[i] : undefined; if (n === undefined) return ''; if (!seuls) { seuls = {}; for (const k in D.i) seuls[D.i[k]] = (seuls[D.i[k]] || 0) + 1; } return seuls[n] === 1 ? D.p[n][0] : ''; };
+const SOMME = L => L.reduce((a, b) => a + b[1], 0), type = { etb: 'un Coffret Dresseur d\'Élite', bundle: 'un bundle', display: 'une display', blister: 'un tripack' };
+// { l : [[série, nombre]], n : total, dit : d'où vient l'information, promo, exact }. Une série vide veut dire « série non précisée »
+export function contenu(x) {
+  if (x.t === 'booster' || x.k?.[0] === 'g') return null; const p = fiche(x), promo = p?.[4]?.length ? p[4] : [];
+  if (x.b?.length) return { l: x.b, n: SOMME(x.b), promo, dit: 'Contenu noté par toi.', moi: 1 };
+  if (p) return { l: p[2], n: p[3], promo, dit: !p[2].length ? 'Le nombre est connu, pas le détail : les séries ont changé d\'un tirage à l\'autre.' : p[5] ? `Version française, d'après ${p[5]} boutiques.` : 'Version française, d\'après Poképédia.' };
+  const n = net(x.n), un = +(n.match(/\b(\d{1,2}) boosters?\b/) || [])[1] || 0, s = x.s && D?.r[x.t]?.[x.s];
+  if (s && !(x.t === 'blister' && !/tripack|3 pack|3 boosters/.test(n)) && !(x.t === 'display' && /mini ?tin|blister|pokebox|tin\b|case/.test(n))) { const q = x.t === 'display' && un ? un : s; return { l: [[x.s, q]], n: q, promo, dit: `C'est le contenu habituel d'${type[x.t]} de cette série.` }; }
+  return un ? { l: [], n: un, promo, dit: 'Le nombre vient du nom du produit. Les séries ne sont pas connues.' } : null;
+}
+// L'illustration : celle que tu as choisie, sinon la carte promo du produit, sinon une carte de la série
+export function illustration(x) { if (x.ref?.id) return x.ref; const p = fiche(x); return carte(p?.[6]) || carte(D?.a[x.s]) || carte(D?.a[(p?.[2] || []).find(a => a[0])?.[0]]) || null; }
+export const serie = s => carte(D?.a[s]) || null, series = () => D ? Object.keys(D.a).sort((a, b) => a.localeCompare(b, 'fr')) : [];
+export function chercher(q) { const M = mots(q); if (!D || !M.length) return []; return D.p.filter(p => p[2].length).map(p => { const n = ' ' + net(p[0]) + ' '; return [p, M.every(m => n.includes(' ' + m)), n.length]; }).filter(a => a[1]).sort((a, b) => a[2] - b[2]).slice(0, 12).map(a => ({ n: a[0][0], l: a[0][2] })); }

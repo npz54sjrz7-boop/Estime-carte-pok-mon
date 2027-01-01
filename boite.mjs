@@ -3,17 +3,17 @@
 import { forme, etiquette } from './slab.mjs';
 
 // --- Petites matrices (par colonnes) ---
-const mul = (a, b) => { const o = new Float32Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) { let s = 0; for (let k = 0; k < 4; k++) s += a[k * 4 + r] * b[c * 4 + k]; o[c * 4 + r] = s; } return o; };
-const dep = (x, y, z) => new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1]), rx = a => { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([1, 0, 0, 0, 0, c, s, 0, 0, -s, c, 0, 0, 0, 0, 1]); }, ry = a => { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 0, 0, 0, 1]); }, ech = (a, b) => new Float32Array([a, 0, 0, 0, 0, b, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
-const persp = (f, a, n, l) => { const t = 1 / Math.tan(f / 2); return new Float32Array([t / a, 0, 0, 0, 0, t, 0, 0, 0, 0, (l + n) / (n - l), -1, 0, 0, 2 * l * n / (n - l), 0]); }, chaine = (...M) => M.reduce(mul);
-const borne = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), doux = t => t * t * (3 - 2 * t), entre = (t, a, b) => doux(borne((t - a) / (b - a))), mel = (a, b, t) => a + (b - a) * t;
+export const mul = (a, b) => { const o = new Float32Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) { let s = 0; for (let k = 0; k < 4; k++) s += a[k * 4 + r] * b[c * 4 + k]; o[c * 4 + r] = s; } return o; };
+export const dep = (x, y, z) => new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1]), rx = a => { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([1, 0, 0, 0, 0, c, s, 0, 0, -s, c, 0, 0, 0, 0, 1]); }, ry = a => { const c = Math.cos(a), s = Math.sin(a); return new Float32Array([c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 0, 0, 0, 1]); }, ech = (a, b) => new Float32Array([a, 0, 0, 0, 0, b, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+export const persp = (f, a, n, l) => { const t = 1 / Math.tan(f / 2); return new Float32Array([t / a, 0, 0, 0, 0, t, 0, 0, 0, 0, (l + n) / (n - l), -1, 0, 0, 2 * l * n / (n - l), 0]); }, chaine = (...M) => M.reduce(mul);
+export const borne = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), doux = t => t * t * (3 - 2 * t), entre = (t, a, b) => doux(borne((t - a) / (b - a))), mel = (a, b, t) => a + (b - a) * t;
 
 // --- Formes : un contour rectangulaire arrondi, balayé le long d'un profil [retrait, profondeur] ---
-function contour(l, h, r, i) {
+export function contour(l, h, r, i) {
   const P = [], w = l / 2 - i, k = h / 2 - i, q = Math.max(.05, r - i), n = 9;
   for (const [sx, sy, a0] of [[1, 1, 0], [-1, 1, 1], [-1, -1, 2], [1, -1, 3]]) for (let j = 0; j <= n; j++) { const a = (a0 + j / n) * Math.PI / 2, c = Math.cos(a), s = Math.sin(a); P.push([sx * (w - q) + c * q, sy * (k - q) + s * q, c, s]); } return P;
 }
-function balayer(l, h, r, profil, { bouts = 3, cx = 0, cy = 0 } = {}) {
+export function balayer(l, h, r, profil, { bouts = 3, cx = 0, cy = 0 } = {}) {
   const V = [], N = []; const S = profil.slice(1).map((b, i) => { const a = profil[i], u = -(b[0] - a[0]), z = b[1] - a[1], m = Math.hypot(u, z) || 1; return [z / m, -u / m]; });
   const lisse = (i, j) => { const a = S[i], b = S[j]; if (!b || a[0] * b[0] + a[1] * b[1] < .7) return a; const x = a[0] + b[0], y = a[1] + b[1], m = Math.hypot(x, y); return [x / m, y / m]; };
   for (let i = 0; i < S.length; i++) {
@@ -23,18 +23,18 @@ function balayer(l, h, r, profil, { bouts = 3, cx = 0, cy = 0 } = {}) {
   const bout = (p, s) => { const C = contour(l, h, r, p[0]); for (let j = 0; j < C.length; j++) { const a = C[j], b = C[(j + 1) % C.length]; for (const q of s > 0 ? [[0, 0], a, b] : [[0, 0], b, a]) { V.push(q[0] + cx, q[1] + cy, p[1]); N.push(0, 0, s); } } };
   if (bouts & 1) bout(profil[0], -1); if (bouts & 2) bout(profil.at(-1), 1); return { V, N };
 }
-const reunir = (...M) => ({ V: M.flatMap(m => m.V), N: M.flatMap(m => m.N) });
-const arc = (d, r, n = 5) => [...Array(n + 1)].map((_, i) => { const a = i / n * Math.PI / 2; return [r - r * Math.cos(a), d - r + r * Math.sin(a)]; });
+export const reunir = (...M) => ({ V: M.flatMap(m => m.V), N: M.flatMap(m => m.N) });
+export const arc = (d, r, n = 5) => [...Array(n + 1)].map((_, i) => { const a = i / n * Math.PI / 2; return [r - r * Math.cos(a), d - r + r * Math.sin(a)]; });
 // Un liseré en relief autour d'une fenêtre, et la paroi qui descend vers l'intérieur
 const fenetre = (l, h, r, z, prof, cx, cy) => reunir(balayer(l + 4, h + 4, r + 2, [[0, z], [.35, z + .45], [1, z + .45], [1.5, z - .1]], { bouts: 0, cx, cy }), balayer(l, h, r, [[0, prof], [-.35, z]], { bouts: 0, cx, cy }));
 function coque(f) {
   const d = f.E / 2, b = 1.3, bord = arc(d, b), av = [...bord, [3.4, d], [4, d - .55]], ar = av.map(([i, z]) => [i, -z]).reverse(), [ex, ey, el, eh] = f.et, X = ex + el / 2 - f.L / 2, Y = f.H / 2 - ey - eh / 2, zc = d - .55, cy = f.H / 2 - f.ca - 44;
   return reunir(balayer(f.L, f.H, f.R, [...ar, [0, -.35], [.4, -.1], [.4, .1], [0, .35], ...av]), fenetre(el + 1.5, eh + 1.5, 1.5, zc, .7, X, Y), fenetre(65, 90, 3.6, zc, .7, 0, cy), balayer(el + 6, 1.6, .8, [[0, zc], [.3, zc + .4], [.5, zc + .4]], { bouts: 2, cy: f.H / 2 - (ey + eh + f.ca) / 2 }));
 }
-const plat = (l, h, r, e) => balayer(l, h, r, [[0, -e / 2], [0, e / 2]]);
+export const plat = (l, h, r, e) => balayer(l, h, r, [[0, -e / 2], [0, e / 2]]);
 
 // --- Couleurs ---
-const VS = `#version 300 es
+export const VS = `#version 300 es
 in vec3 p;in vec3 n;uniform mat4 M,VP;out vec3 w,no,lo,ln;void main(){vec4 q=M*vec4(p,1.);w=q.xyz;no=mat3(M)*n;lo=p;ln=n;gl_Position=VP*q;}`;
 const FS = `#version 300 es
 precision highp float;in vec3 w,no,lo,ln;uniform vec3 oeil,teinte;uniform vec4 cadre;uniform int genre;uniform float voile;uniform sampler2D av,ar;out vec4 s;
@@ -56,8 +56,8 @@ void main(){
   vec2 q=lo.xy/cadre.zw*2.;float a=smoothstep(1.,.1,length(q))*.6;s=vec4(0.,0.,0.,a);}
  s*=voile;}`;
 
-const image = U => new Promise((ok, ko) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.referrerPolicy = 'no-referrer'; i.onload = () => ok(i); i.onerror = ko; i.src = U; });
-const toile = (l, h, f) => { const c = document.createElement('canvas'); c.width = l; c.height = h; f(c.getContext('2d'), l, h); return c; };
+export const image = U => new Promise((ok, ko) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.referrerPolicy = 'no-referrer'; i.onload = () => ok(i); i.onerror = ko; i.src = U; });
+export const toile = (l, h, f) => { const c = document.createElement('canvas'); c.width = l; c.height = h; f(c.getContext('2d'), l, h); return c; };
 const attente = (n, img) => toile(504, 704, (g, l, h) => { const d = g.createLinearGradient(0, 0, l, h); d.addColorStop(0, '#e9e9ee'); d.addColorStop(1, '#cfd0d8'); g.fillStyle = d; g.fillRect(0, 0, l, h); g.fillStyle = '#55555f'; g.font = '700 44px "Helvetica Neue",Arial,sans-serif'; g.textAlign = 'center'; let y = h / 2 - 20, t = ''; for (const m of (n || 'Carte').split(' ')) { if (t && g.measureText(t + ' ' + m).width > l - 80) { g.fillText(t, l / 2, y); y += 54; t = m; } else t = (t + ' ' + m).trim(); } g.fillText(t, l / 2, y); });
 // Dos de carte neutre, dessiné ici
 const verso = () => toile(504, 704, (g, l, h) => { g.fillStyle = '#1b3f8f'; g.fillRect(0, 0, l, h); g.save(); g.beginPath(); g.roundRect(26, 26, l - 52, h - 52, 18); g.clip(); const d = g.createRadialGradient(l / 2, h / 2, 20, l / 2, h / 2, 430); d.addColorStop(0, '#8fc3f5'); d.addColorStop(.45, '#3c78cf'); d.addColorStop(1, '#173a86'); g.fillStyle = d; g.fillRect(0, 0, l, h); g.translate(l / 2, h / 2); for (let i = 0; i < 7; i++) { g.rotate(Math.PI * 2 / 7); g.beginPath(); g.moveTo(0, 0); g.bezierCurveTo(120, -60, 190, -260, 40, -420); g.lineWidth = 34; g.strokeStyle = '#ffffff16'; g.stroke(); } g.restore(); });
