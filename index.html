@@ -294,7 +294,9 @@ const DEFAULTS={c:{EX:.8,GD:.6,LP:.45,PL:.3,PO:.2}};
 // --- Prix d'un état à partir des ventes réussies ---
 // v.dernieres : [prix, date, titre, lien, site, état lu dans le titre ou null]. anc : carte d'avant 2011, souvent vendue abîmée sans le dire.
 function prixVentes(v,cond,cfg,anc){
-  if(!v)return null;
+  const r=v&&prixVentes0(v,cond,cfg,anc);if(r&&v.reimp>0)r.why+=`, ${v.reimp} vente${v.reimp>1?'s':''} de la réimpression écartée${v.reimp>1?'s':''}`;return r||null;
+}
+function prixVentes0(v,cond,cfg,anc){
   const C=e=>e==='NM'?1:cfg.c[e],k=C(cond),T=(v.dernieres||[]).filter(x=>x[0]>0&&x[5]!==''),q=(l,p)=>quantile(l,p);
   const muet=T.filter(x=>!x[5]).map(x=>x[0]),med=muet.length>=3?q(muet,.5):v.prix||(muet.length?q(muet,.5):0);
   const dits=T.filter(x=>x[5]&&(x[5]==='PO'||!med||x[0]>med*.25)),ici=dits.filter(x=>x[5]===cond).map(x=>x[0]);
@@ -545,6 +547,8 @@ let taux;
 // Fiche et repère Cardmarket propres à chaque motif de reverse (Poké Ball, Master Ball…)
 const FOILS={pokeball:'pokeball',masterball:'masterball',energie:'energy','love ball':'loveball','copain ball':'friendball','rapide ball':'quickball','sombre ball':'duskball','team rocket':'rocket'};
 function motifs(c){const o={};for(const v of c.variants_detailed||[]){const f=FOILS[String(v.foil||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()],p=v.pricing?.cardmarket,i=v.thirdParty?.cardmarket;if(f&&!v.stamp?.length&&i>0)o['reverse_'+f]=[i,p?.['trend-holo']||p?.['avg30-holo']||p?.trend||0]}return o}
+// Réimpressions de Célébrations : elles portent le numéro de l'ancienne carte, et les ventes des deux se mélangent
+const REEDITE=Object.fromEntries('cel25cc-CC001 base1-2 2/102|cel25cc-CC002 base1-4 4/102|cel25cc-CC003 base1-15 15/102|cel25cc-CC004 base1-73 73/102|cel25cc-CC005 base5-8 8/82|cel25cc-CC006 base5-15 15/82|cel25cc-CC009 neo1-20 20/111|cel25cc-CC010 neo3-66 66/64|cel25cc-CC011 ex4-9 9/95|cel25cc-CC013 ex12-88 88/92|cel25cc-CC014 ex15-93 93/101|cel25cc-CC016 dp4-15 15/106|cel25cc-CC017 pl2-109 109/111|cel25cc-CC018 pl3-145 145/147|cel25cc-CC019 hgss1-107 107/123|cel25cc-CC020 bw1-113 113/114|cel25cc-CC021 bw1-114 114/114|cel25cc-CC022 bw4-54 54/99|cel25cc-CC023 xy1-97 97/146|cel25cc-CC024 xy6-76 76/108|cel25cc-CC025 sm2-60 60/145'.split('|').map(l=>{const [a,b,n]=l.split(' ');return [a,[b,n]]})),VRAIES=new Set(Object.values(REEDITE).map(x=>x[0]));
 async function lireVentes(q){const r=await fetch('/ventes?'+new URLSearchParams({...q,f:2}));if(!r.ok)throw Error('ventes');return r.json()}
 // ventes : 0 sans, 1 le prix seulement, 2 avec les dernières ventes
 async function loadCard(id,lang,leger,ventes=2){
@@ -564,7 +568,7 @@ async function loadCard(id,lang,leger,ventes=2){
         const y=l.length===1?l[0]:null;
         crew=y&&y.cote_eur>0?{eur:y.cote_eur,source:y.source_cote,detail:y.detail_source,date:y.date_cote,page:y.page,fr:/fran/i.test(y.source_cote)}:{err:y?'TCG Crew connaît cette carte mais ne publie pas de cote aujourd\'hui. Regarde les prix du moment ci-dessous.':'Cette carte n\'est pas couverte par TCG Crew (surtout des cartes à 10 € et plus).'};
       }catch{crew={panne:true,err:'TCG Crew ne répond pas pour le moment.'}}})(),
-    (async()=>{if(!ventes||lang!=='fr'||location.protocol==='file:')return;try{ven=await lireVentes({carte:c.name,num,ext:c.set.name,sid:c.set.id,...(ventes>1?{detail:1}:{})});if(!ven.trouve)ven=null}catch{ven={panne:true}}})(),
+    (async()=>{if(!ventes||lang!=='fr'||location.protocol==='file:')return;try{ven=await lireVentes({carte:c.name,num,ext:c.set.name,sid:c.set.id,tcg:c.id,...(ventes>1||VRAIES.has(c.id)?{detail:1}:{})});if(VRAIES.has(c.id)&&ven.partiel)ven=null;if(!ven)return;if(!ven.trouve)ven=null}catch{ven={panne:true}}})(),
     (async()=>{if(leger||location.protocol==='file:')return;try{fixed=await cmProduct(c)}catch{failed=true}})(),
     (async()=>{taux??=fetch('https://api.frankfurter.dev/v1/latest?base=USD&symbols=EUR').then(async x=>x.ok?(await x.json()).rates.EUR:0).catch(()=>0);rate=await taux;if(!rate)taux=null})()]);
   if(fixed)c.pricing={...c.pricing,cardmarket:fixed.data};
@@ -615,23 +619,29 @@ const cmSearch=()=>cmFind(card.name,card.cmSerie);
 const cmLink=why=>{const id=card.pricing?.cardmarket?.idProduct;return id&&!why&&$('variant').value!=='stamp'?'https://www.cardmarket.com/fr/Pokemon/Products?idProduct='+id+'&language='+(card.lang==='fr'?2:1)+'&minCondition='+CMC[$('cond').value]+($('edbox').hidden?'':'&isFirstEd='+(isFirst()?'Y':'N'))+($('variant').value==='rev'?'&isReverseHolo=Y':''):cmSearch()};
 const propre=n=>String(n||'').replace(/[’‘]/g,"'").replace(/[‐‑–—]/g,'-').replace(/\b(niv|lv)\.?\s?(x\b|\d+)/ig,' ').replace(/\([^)]*\)/g,' ').replace(/( de)? _+/g,' ').replace(/[«»"“”[\]!?+♀♂]/g,' ').replace(/\s+/g,' ').trim();
 const shortName=n=>propre(n).replace(/[☆★]/g,' star ').replace(/◇/g,' ').replace(/ (et|&) |[,:&\-.()]/g,' ').replace(/\s+/g,' ').trim(),shortNum=n=>/\d/.test(n)&&!/%/.test(n)?n.replace(/^(SVP|MEP) /,''):'';
+// Ce que les vendeurs écrivent, vérifié sur des titres de ventes réussies : « 072/078 » et non « 72/78 » depuis Épée et Bouclier, « GG68/GG70 »,
+// et « 25 ans » ou « 30 ans » pour les rééditions dont le catalogue a inventé le numéro (CC020)
+const numVente=(id,n)=>{const sid=String(id||'').replace(/-[^-]*$/,'');if(id==='cel25cc-CC008')return '24/53';if(sid==='cel25cc')return '25 ans';if(sid==='30th-c')return '30 ans';if(sid==='exu')return 'forces cachees';n=shortNum(n||'');
+  const g=/^(TG|GG)\d+$/.exec(n);if(g)return n+(g[1]==='TG'?'/TG30':'/GG70');return /^(swsh|sv\d|me\d|cel25|30th)/.test(sid)?n.replace(/^(\d+)\/(\d+)$/,(_,a,b)=>a.padStart(3,'0')+'/'+b.padStart(3,'0')):n};
+// Vraie carte réimprimée depuis : les annonces de la réimpression sont écartées
+const sansReed=id=>VRAIES.has(id)?' -celebrations -celebration -ans':'';
 const ebay=q=>'https://www.ebay.fr/sch/i.html?_nkw='+encodeURIComponent(q),SOLD='&LH_Sold=1&LH_Complete=1'+(/iPhone|iPad|Android/.test(navigator.userAgent)||navigator.maxTouchPoints>1?'&ul_yesapp=1':''),CMC={NM:2,EX:3,GD:4,LP:5,PL:6,PO:7};
 // Secours quand la recherche précise ne trouve rien : la fiche ou le nom, sans état, langue ni version
 const larges=(nom,num,id)=>({cm:id?'https://www.cardmarket.com/fr/Pokemon/Products?idProduct='+id:cmFind(nom,0),eb:ebay([shortName(nom),num].filter(Boolean).join(' '))+'&LH_Sold=1&LH_Complete=1'});
 function ligneLarge(L){const p=el('p','Rien ne s\'affiche ? Recherche large : ',{className:'large'});for(const [t,h] of [['Cardmarket',L.cm],['eBay',L.eb]]){const a=el('a',t,{href:h,target:'_blank',rel:'noopener'});a.dataset.safari='1';p.append(a)}return p}
 // Liens d'une carte du lot, avec son état du moment
 function lotLinks(x){
-  const nom=shortName(title(x)),num=shortNum(x.num||(under(x).match(/(?:^|, )((?:SVP |MEP )?[A-Z]*\d+[a-z]?(?:\/\d+)?)(?=, (?:FR|EN))/)||[])[1]||''),st=x.variant==='stamp'?(STAMPS.find(k=>k[0]===x.stamp)||[])[2]||x.stamp||'stamp':'';
-  return {sold:ebay([nom,num,x.variant==='rev'?'reverse':'',st,x.ed==='first'?'edition 1':'',(x.extra||'').trim()].filter(Boolean).join(' '))+SOLD,
+  const nom=shortName(title(x)),num=numVente(x.id,x.num||(under(x).match(/(?:^|, )((?:SVP |MEP )?[A-Z]*\d+[a-z]?(?:\/\d+)?)(?=, (?:FR|EN))/)||[])[1]||''),st=x.variant==='stamp'?(STAMPS.find(k=>k[0]===x.stamp)||[])[2]||x.stamp||'stamp':'';
+  return {sold:ebay([nom,num,x.variant==='rev'?'reverse':'',st,x.ed==='first'?'edition 1':'',(x.extra||'').trim()].filter(Boolean).join(' ')+sansReed(x.id))+SOLD,
     cm:x.cm?'https://www.cardmarket.com/fr/Pokemon/Products?idProduct='+x.cm+'&language='+(x.lang==='en'?1:2)+'&minCondition='+(CMC[x.etat]||2)+(x.ed?'&isFirstEd='+(x.ed==='first'?'Y':'N'):'')+(x.variant==='rev'?'&isReverseHolo=Y':''):cmFind(title(x),x.ce),
     large:larges(title(x),num,x.cm)};
 }
 function links(){
   const va=$('variant').value,kw=va==='rev'?'reverse':va==='holo'&&baseVariant()!=='holo'?'holo':'',st=va==='stamp'?stampInfo():['',''];
   // Recherche courte, comme on la taperait : nom, numéro, et seulement ce que tu as choisi en plus
-  const nom=shortName(card.name),num=shortNum(number());
+  const nom=shortName(card.name),num=numVente(card.id,number());
   const q=[nom,num,kw,va==='stamp'?st[1]:'',isFirst()?'edition 1':'',$('extra').value.trim()].filter(Boolean).join(' '),e=encodeURIComponent;
-  const eb=ebay(q);
+  const eb=ebay(q+sansReed(card.id));
   return {vinted:'https://www.vinted.fr/catalog?search_text='+e('pokemon '+q),sold:eb+SOLD,ebay:eb,cmh:cmLink(cmDoubt()),
     pkx:'https://www.pokecardex.com/search?lang=fr&q='+e(nom+' '+num),cata:'https://www.catawiki.com/fr/s?q='+e('pokemon '+nom+' '+num),large:larges(card.name,num,!cmDoubt()&&va!=='stamp'&&card.pricing?.cardmarket?.idProduct)};
 }
@@ -787,12 +797,12 @@ async function reconnaitre(file){
   if(!found.sure){const im=await createImageBitmap(file).catch(()=>null),f=im?await fuse(r,await look(im,true),l):{};if(f.hit)return {lang:f.lang,list:[f.hit]};if(f.ask)return {lang:f.lang,list:[...new Map([...f.ask,...found.list].map(h=>[h.c.id,h])).values()]}}
   return {lang,list:found.sure?found.list.slice(0,1):found.list};
 }
-const COL={glisser,catalogue:()=>index('fr'),trouver:find,dist,etiquette:label,reconnaitre,direct:LIVE()?()=>$('live').click():null,cible:'',el,CONDS,eur,pct,cents,showImg,imgUrls,imgLibre,garde:null,coef:k=>k==='NM'?1:cfg.c[k],liens:x=>lotLinks(x),ligneLarge,
+const COL={glisser,catalogue:()=>index('fr'),trouver:find,dist,etiquette:label,reconnaitre,direct:LIVE()?()=>$('live').click():null,cible:'',el,CONDS,eur,pct,cents,showImg,imgUrls,imgLibre,garde:null,coef:k=>k==='NM'?1:cfg.c[k],liens:x=>lotLinks(x),reedite:REEDITE,vraies:VRAIES,ligneLarge,
   ocr:(...a)=>ocr(...a),ventes:lireVentes,venVue,prixVentes:(v,e,id)=>prixVentes(v,e,cfg,ancien(id)),
   lire(){return this.garde??load('pk-col',null)},poser(c){this.garde=c;colEcrire(c)},garder(c){this.garde=c;if(WEBB)return colEcrire(c);return store('pk-col',c)},
   async pretes(){if(!WEBB||this.garde)return;const c=load('pk-col',null);if(c){await colPhotos(c);this.garde??=c}},
   // Cote d'une carte, avec les mêmes règles que l'écran « Estimer ». b : cote Near Mint, r et rr : repères Cardmarket (carte, reverse), cm : fiche Cardmarket
-  async coter(id,lang,plein){const c=await loadCard(id,lang,!plein,0);if(c.crew?.panne)throw Error('cote');const s=autoSnap(c,'NM'),v=cmPrices(c,'rev');if(!plein&&lang==='fr'&&s.base>0&&!s.sur)return this.coter(id,lang,true);return {b:s.base,r:s.rep||0,rr:lang==='fr'&&s.rep&&v.length?cents(quantile(v,.5)):0,h:lang==='fr'&&s.base>0&&!s.sur?1:0,cm:plein?s.cm:0,f:plein?1:0,vd:motifs(c),d:Date.now()}}};
+  async coter(id,lang,plein){const c=await loadCard(id,lang,!plein,0);if(c.crew?.panne&&!plein)throw Error('cote');const s=autoSnap(c,'NM');if(c.crew?.panne)return {panne:1,cm:s.cm,ce:s.ce};const v=cmPrices(c,'rev');if(!plein&&lang==='fr'&&s.base>0&&!s.sur){const r=await this.coter(id,lang,true);if(r.panne)throw Error('cote');return r}return {b:s.base,r:s.rep||0,rr:lang==='fr'&&s.rep&&v.length?cents(quantile(v,.5)):0,h:lang==='fr'&&s.base>0&&!s.sur?1:0,cm:plein?s.cm:0,ce:plein?s.ce:0,f:plein?1:0,vd:motifs(c),d:Date.now()}}};
 function LIVE(){return !!(document.documentElement.dataset.web&&isSecureContext&&navigator.mediaDevices?.getUserMedia)}
 async function rangerLot(l,scan){
   if(!l.length)return;try{const m=await import('/collection.mjs');await m.proposer(l,COL,scan,t=>{$('lotmsg').textContent=t;$('lotrange').textContent=t})}

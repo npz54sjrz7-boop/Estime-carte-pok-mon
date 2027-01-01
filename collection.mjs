@@ -8,7 +8,7 @@ let U, box, cat, tri = 'tout', msg = '', cl = PIKA, mode = null, col, cotes, chi
 let rub = ''; // rubrique affichée : '' classeurs, g cartes gradées, s objets scellés
 const vide = () => ({ e: {}, p: [], c: [], o: [], m: {}, d: {}, r: false });
 // o : cartes gradées (k en g…) et objets scellés (k en s…), s : partage avec l'autre appareil (code, version et dernière copie commune), e : état par emplacement, p : cartes ajoutées, c : autres classeurs, m : prix saisis, d : jour où tu les as notés, r : repères Cardmarket affichés
-function lire() { const c = U.lire(); if (!c || typeof c.e !== 'object' || !c.e || !Array.isArray(c.p)) return vide(); return { ...vide(), ...c, c: Array.isArray(c.c) ? c.c : [], o: Array.isArray(c.o) ? c.o : [], m: c.m && typeof c.m === 'object' ? c.m : {}, d: c.d && typeof c.d === 'object' ? c.d : {} }; }
+function lire() { const c = U.lire(); if (!c || typeof c.e !== 'object' || !c.e || !Array.isArray(c.p)) return vide(); return { ...vide(), ...c, c: Array.isArray(c.c) ? c.c.map(({ h, ...x }) => x) : [], o: Array.isArray(c.o) ? c.o : [], m: c.m && typeof c.m === 'object' ? c.m : {}, d: c.d && typeof c.d === 'object' ? c.d : {} }; }
 const jour = () => new Date().toLocaleDateString('sv-SE'), noter = (k, p) => { if (p > 0) { col.m[k] = U.cents(p); col.d[k] = jour(); } else { delete col.m[k]; delete col.d[k]; } };
 function lireCotes() { try { return JSON.parse(localStorage.getItem('pk-cotes')) || {}; } catch { return {}; } }
 const garderCotes = () => { try { localStorage.setItem('pk-cotes', JSON.stringify(cotes)); } catch {} };
@@ -16,10 +16,19 @@ function garder() { const ok = U.garder(col); if (ok) { MEM?.bientot(); navigato
 const el = (...a) => U.el(...a), bt = (t, c, f) => { const b = el('button', t, { type: 'button', className: c || '' }); b.onclick = f; return b; }, pl = (n, m) => `${n} ${m}${n > 1 ? 's' : ''}`;
 const net = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/δ/g, 'delta').replace(/☆/g, 'star').replace(/[^a-z0-9]+/g, ' ').trim();
 const chez = (p, id) => (p.cl || PIKA) === id, classeurs = () => [{ id: PIKA, n: cat.nom }, ...col.c], nomDe = id => classeurs().find(c => c.id === id)?.n || cat.nom;
-// Classeurs préfaits (pk : noms des Pokémon, h : cartes retirées) : leurs cartes viennent du catalogue, pas de la collection
+// Classeurs préfaits (pk : noms des Pokémon) : leurs cartes viennent du catalogue, pas de la collection
 const pre = new Map(), leClasseur = () => col.c.find(c => c.id === cl);
-async function chargerPre(id = cl) { const c = col.c.find(c => c.id === id); if (!c?.pk || pre.get(id)?.pk === c.pk && pre.get(id).s) return; try { pre.set(id, { pk: c.pk, s: await prefait(U, id, c.pk) }); } catch { pre.set(id, { pk: c.pk, panne: 1 }); } }
-const cartesPre = id => { const c = col.c.find(c => c.id === id), z = pre.get(id); return c?.pk && z?.pk === c.pk && z.s ? z.s.map(s => ({ ...s, c: s.c.filter(x => !c.h?.includes(x.h || x.id)) })) : []; };
+async function chargerPre(id = cl) { const c = col.c.find(c => c.id === id); if (!c?.pk || pre.get(id)?.pk === c.pk && pre.get(id).s) return; try { pre.set(id, { pk: c.pk, s: await prefait(U, id, c.pk) }); recaser(); } catch { pre.set(id, { pk: c.pk, panne: 1 }); } }
+const cartesPre = id => { const c = col.c.find(c => c.id === id), z = pre.get(id); return c?.pk && z?.pk === c.pk && z.s ? z.s : []; };
+function recaser() {
+  let n = 0;
+  for (const p of [...col.p]) {
+    if (!p.cl || p.img) continue; const v = (p.v || '').split(', ')[0], c = dansPre({ id: p.id, lang: p.lang, variant: v === 'Reverse' ? 'rev' : '', ed: v === 'Édition 1' ? 'first' : '', extra: !p.v || p.v === 'Reverse' || p.v === 'Édition 1' ? '' : p.v }, p.cl); if (!c) continue;
+    const e = etat(p); if (e && (!etat(c) || RANG.indexOf(e) > RANG.indexOf(etat(c)))) col.e[c.k] = e; if (col.m[p.k] > 0 && !(col.m[c.k] > 0)) { col.m[c.k] = col.m[p.k]; if (col.d[p.k]) col.d[c.k] = col.d[p.k]; }
+    for (const o of [col.e, col.m, col.d]) delete o[p.k]; col.p = col.p.filter(x => x !== p); n++;
+  }
+  if (n) garder(); return n;
+}
 function sections(cl_ = cl) {
   const cl = cl_, P = col.p.filter(p => chez(p, cl)), Z = cartesPre(cl); if (Z.length) return P.length ? [...Z, { id: 'plus', t: 'Cartes ajoutées', c: P }] : Z;
   if (cl === PIKA) { const L = cat.sections.map(s => ({ ...s, c: [...s.c, ...P.filter(p => p.sec === s.id)] })), a = P.filter(p => !cat.sections.some(s => s.id === p.sec)), x = (cat.retires || []).filter(c => col.e[c.k]); if (a.length) L.push({ id: 'autres', t: 'Autres cartes', c: a }); if (x.length) L.push({ id: 'retires', t: 'Retirées du catalogue', c: x }); return L; }
@@ -48,7 +57,7 @@ const motif = c => /^reverse_/.test(c.cv || ''), repere = (c, q) => motif(c) ? q
 function estimer(c, e) {
   const q = cote(c), v = c.pc;
   // D'abord les ventes réussies. Peu nombreuses, elles passent après une cote Near Mint fiable.
-  const w = vente(c); const s = w && U.prixVentes({ prix: w.p, nb: w.n, vieux: w.x, dernieres: w.l, gradees: w.g }, U.CONDS[e] ? e : 'NM', c.id);
+  const w = vente(c); const s = w && U.prixVentes({ prix: w.p, nb: w.n, vieux: w.x, dernieres: w.l, gradees: w.g, reimp: w.rp }, U.CONDS[e] ? e : 'NM', c.id);
   if (s && (s.sur || !(c.pv === 1 && q?.b > 0 && !q.h) || q.b > 2 * s.base)) return { p: U.cents(s.mid), k: s.k, b: s.base, ven: s, t: s.reel ? 'ventes' : s.sur ? 'd\'après ventes' : 'ventes, à affiner' };
   // Prix relevé en boutique : seulement sans cote française. Il baisse si ta carte est en moins bon état, il ne monte jamais.
   if (v && !(c.pv === 1 && q?.b > 0)) { const k = !e ? 1 : Math.min(1, U.coef(e) / U.coef(v.e)); return { p: U.cents(v.p * k), k, b: v.p, h: v.x, bou: 1, t: v.x ? 'à vérifier' : 'boutique' }; }
@@ -68,30 +77,41 @@ const versionV = c => c.cv != null ? c.cv : c.pv === 1 ? '' : /^Reverse$/.test(c
 const RANGS = new WeakMap(), COLLES = new Map(), colleV = s => { let r = COLLES.get(s); if (r === undefined) COLLES.set(s, r = colle(s)); return r; };
 const parNumero = T => { let M = RANGS.get(T); if (!M) { M = new Map(); for (const x of T) { const [d, e] = numV(x[2]), y = { x, e, s: colleV(x[3]), n: colleV(x[1]) }; if (M.has(d)) M.get(d).push(y); else M.set(d, [y]); } RANGS.set(T, M); } return M; };
 function ligneV(c) {
-  const S = /pikachu/i.test(c.n) ? ven?.t && [ven.t] : c.pre && ven?.T ? Object.values(ven.T).map(x => x.t) : null; if (!S || !c.id) return null; const sid = colleV(c.id.slice(0, c.id.lastIndexOf('-'))).replace(/(tg|gg)$/, ''), [a, b] = numV(c.q || c.num), n = colleV(c.n);
-  const L = S.flatMap(T => (parNumero(T).get(a) || []).filter(y => (!b || !y.e || b === y.e) && y.s.endsWith(sid))); if (L.length < 2) return L[0]?.x || null; const P = L.filter(y => y.n === n); return P.length === 1 ? P[0].x : null;
+  const S = /pikachu/i.test(c.n) ? ven?.t && [ven.t] : c.pre && ven?.T ? Object.values(ven.T).map(x => x.t) : null; if (!S || !c.id) return null; const sid = colleV(c.id.slice(0, c.id.lastIndexOf('-'))).replace(/(tg|gg)$/, '').replace(/^30th$/, '30c'), [a, b] = numV(c.q || c.num), n = colleV(c.n);
+  const vus = new Set(), L = S.flatMap(T => (parNumero(T).get(a) || []).filter(y => (!b || !y.e || b === y.e) && y.s.endsWith(sid) && !vus.has(y.x[0]) && vus.add(y.x[0]))); if (L.length < 2) return L[0]?.x || null; const P = L.filter(y => y.n === n); return P.length === 1 ? P[0].x : null;
 }
 const cleV = c => cle(c) + '|' + versionV(c) + (c.mo ? '|' + c.mo : ''), specV = c => ({ ...(versionV(c) ? { version: versionV(c) } : {}), ...(c.mo ? { mots: c.mo } : {}) }), frV = c => c.id && (c.lang || 'fr') === 'fr' && versionV(c) !== null;
+// Carte réimprimée depuis : son prix ne compte que si les ventes des réimpressions ont été écartées (rp)
+const lue = c => { const y = ven.c[cleV(c)]; return y && (U.vraies.has(c.id) && y.rp == null || U.reedite[c.id] && !(y.p > 0) && !y.ri) ? undefined : y; };
 function vente(c) {
-  if (!ven || !frV(c)) return null; const y = ven.c[cleV(c)]; if (y && Date.now() - y.d < (y.N != null ? 31 : 10) * JOUR) return y;
+  if (!ven || !frV(c)) return null; const y = lue(c); if (!y && U.vraies.has(c.id)) return null; if (y && Date.now() - y.d < (y.N != null ? 31 : 10) * JOUR) return y;
   if (versionV(c) && !c.mo) { const z = ven.c[cle(c) + '|'], p = z?.vs?.[versionV(c)]; if (p > 0 && Date.now() - z.d < 31 * JOUR) return { i: z.i, p, n: 1, u: z.u, l: [] }; }
   if (!versionV(c) && !c.mo) { const x = ligneV(c); if (x) return { i: x[0], p: x[4], n: x[5], u: x[6] }; } return null;
 }
 // Le détail par état ne se demande que s'il change vraiment le prix : tes cartes et celles qui valent plus de 15 €
-const aLire = c => { if (!frV(c)) return 0; const y = ven.c[cleV(c)], g = etat(c), l = ligneV(c), v = versionV(c) || c.mo; if (c.mst && !l) return g && cote(c)?.b >= 5 && !(y && Date.now() - y.d < 9 * JOUR) ? 2 : 0; const age = y ? Date.now() - y.d : 1e15; if (age < (g && !v ? JOUR : 7 * JOUR)) return 0;
+const aLire = c => { if (!frV(c)) return 0; const y = lue(c), g = etat(c), l = ligneV(c), v = versionV(c) || c.mo;
+  // Lire la carte de base donne d'un coup le prix de toutes ses versions
+  if (c.pre && c.vx && !v && !(y && Date.now() - y.d < 30 * JOUR)) return c.bloc ? 4.6 : .8; if (c.pre && versionV(c) && !c.mo && !g) return 0;
+  if (!y && U.vraies.has(c.id)) return c.bloc ? 4.7 : g ? 3.5 : 0;
+  // Puis les cartes sans prix, celles du classeur ouvert d'abord
+  if (!prix(c) && !(y && Date.now() - y.d < 7 * JOUR)) return (c.bloc ? 4 : 0) + (g ? 1 : !v ? .5 : .4); if (c.mst && !l) return g && cote(c)?.b >= 5 && !(y && Date.now() - y.d < 9 * JOUR) ? 2 : 0; if (c.mst && !g) return 0; const age = y ? Date.now() - y.d : 1e15; if (age < (g && !v ? JOUR : 7 * JOUR)) return 0;
   // Rien de neuf dans la liste du jour : inutile de redemander le détail
   if (y && l && !v && y.N === l[5] && y.P === l[4] && age < 30 * JOUR && !(y.sd && !aSec())) return 0;
   const base = l ? l[4] : 0; if (v) return l && (g || !c.pre && (base >= 15 || !y)) ? g ? 2 : 1.5 : c.perso && !l ? 2 : 0; return l ? base >= 15 || g && base >= 5 || col.m[c.k] > 0 ? g ? 3 : 1 : c.vx ? .8 : 0 : c.perso ? 2 : 0; };
 // Quota mensuel de ventes détaillées atteint : on retente seulement tous les trois jours
 const aSec = () => Date.now() - (ven.mois || 0) < 3 * JOUR;
 async function lireVente(c, vu) {
-  const l = ligneV(c), veut = vu || etat(c) || col.m[c.k] > 0 || l?.[4] >= 15 || !l || c.mo, det = veut && !aSec(), r = await U.ventes(l ? { id: l[0], ...(det ? { detail: 1 } : {}), ...specV(c) } : { carte: c.n, num: c.q || c.num || '', ext: c.s || '', sid: c.id.slice(0, c.id.lastIndexOf('-')), detail: 1, ...specV(c) });
-  const av = ven.c[cleV(c)]?.l || [], neuves = (r.dernieres || []).map(y => [y[0], y[1], '', '', '', y[5]]); // si le détail manque un jour, les ventes déjà connues restent
+  const l = ligneV(c), re = !l && U.reedite[c.id], vr = U.vraies.has(c.id), veut = re || vr || vu || etat(c) || col.m[c.k] > 0 || l?.[4] >= 15 && !c.mst || !l && !c.pre && c.perso || c.mo, det = veut && !aSec(), r = await U.ventes(re ? { carte: c.n, num: re[1], ext: '', sid: re[0].replace(/-[^-]*$/, ''), detail: 1, mots: 'reimp', tcg: re[0] } : l ? { id: l[0], tcg: c.id, ...(det ? { detail: 1 } : {}), ...specV(c) } : { carte: c.n, num: c.q || c.num || '', ext: c.s || '', sid: c.id.slice(0, c.id.lastIndexOf('-')), detail: 1, tcg: c.id, ...specV(c) });
+  if (vr && r.partiel) { ven.c[cleV(c)] = { p: 0, n: 0, sd: 1, rp: 0, d: Date.now() }; garderVen(); chiffrer(); return; }
+  const av = lue(c)?.l || [], neuves = (r.dernieres || []).map(y => [y[0], y[1], '', '', '', y[5]]); // si le détail manque un jour, les ventes déjà connues restent
   if (r.cause?.[0] === 'mois') ven.mois = Date.now(); const sd = !!veut && (!det || !!r.partiel), vs = Object.fromEntries((r.versions || []).filter(x => x[2] > 0).map(x => [x[0], x[2]]));
-  ven.c[cleV(c)] = r.trouve ? { ...(l ? { N: l[5], P: l[4] } : {}), ...(sd ? { sd: 1 } : {}), ...(Object.keys(vs).length ? { vs } : {}), i: r.id, p: r.prix || 0, n: r.nb || 0, u: r.page || '', x: r.vieux ? 1 : 0, l: neuves.length || !r.nb ? neuves : av, g: r.gradees || [], d: Date.now() } : { p: 0, n: 0, d: Date.now() }; garderVen(); chiffrer();
+  ven.c[cleV(c)] = r.trouve ? { ...(vr ? { rp: r.reimp || 0 } : r.reimp ? { rp: r.reimp } : {}), ...(re ? { ri: 1 } : {}), ...(l ? { N: l[5], P: l[4] } : {}), ...(sd ? { sd: 1 } : {}), ...(Object.keys(vs).length ? { vs } : {}), i: r.id, p: r.prix || 0, n: r.nb || 0, u: r.page || '', x: r.vieux ? 1 : 0, l: neuves.length || !r.nb ? neuves : av, g: r.gradees || [], d: Date.now() } : { p: 0, n: 0, ...(vr ? { rp: 0 } : {}), ...(re ? { ri: 1 } : {}), d: Date.now() }; garderVen(); chiffrer();
 }
 // La carte que tu regardes passe devant toutes les autres
-const lireTout = c => { if (ven?.t && !venStop && frV(c) && !(ven.c[cleV(c)]?.d > Date.now() - JOUR)) return lireVente(c, 1).catch(() => {}); };
+const lireTout = c => { if (ven?.t && !venStop && frV(c) && !(lue(c)?.d > Date.now() - JOUR)) return lireVente(c, 1).catch(() => {}); };
+// Une demande par Pokémon ou par série donne les prix de toutes ses cartes d'un coup
+const RATE = new Map(), luT = n => ven?.T?.[n]?.d > Date.now() - JOUR, listesDe = c => !c?.pk ? [] : c.pk.startsWith('set:') ? [...new Set(cartesPre(c.id).filter(s => !/ : promos$/.test(s.t)).flatMap(s => s.c.map(x => 'set:' + x.s)))].filter(n => !/^set:(Promo |.*Black Star)/.test(n)) : c.pk.split(', ').filter(n => n && !n.startsWith('set:'));
+const listes = () => [...new Set([leClasseur(), ...col.c.filter(c => cartesPre(c.id).some(s => s.c.some(etat)))].flatMap(listesDe))];
 async function pomperVentes() {
   if (venFile || venStop) return; venFile = true;
   try {
@@ -99,7 +119,8 @@ async function pomperVentes() {
     if (Date.now() - ven.d > JOUR) { const r = await U.ventes({ tout: 'Pikachu' }); if (r.cartes?.length) { ven.t = r.cartes; ven.d = Date.now(); garderVen(); chiffrer(); } }
     for (;;) {
       if (!visible()) break;
-      for (const n of [...new Set([leClasseur(), ...col.c.filter(c => cartesPre(c.id).some(s => s.c.some(etat)))].flatMap(c => (c?.pk || '').split(', ')))].filter(n => n && !n.startsWith('set:')).slice(0, 9)) if (!(ven.T?.[n]?.d > Date.now() - JOUR)) { const r = await U.ventes({ tout: n }); (ven.T ??= {})[n] = { d: Date.now(), t: (r.cartes || []).filter(x => net(x[1]).includes(net(n))) }; garderVen(); chiffrer(); }
+      for (const n of listes().slice(0, 12)) if (!luT(n) && !(Date.now() - RATE.get(n) < 120000)) { const s = n.startsWith('set:') && n.slice(4).replace('ᵉ', 'e'); let r; try { r = await U.ventes({ tout: s || n }); RATE.delete(n); } catch { RATE.set(n, Date.now()); continue; } // une liste en panne ne bloque pas les autres cartes
+        (ven.T ??= {})[n] = { d: Date.now(), t: (r.cartes || []).filter(x => s ? colle(x[3]).startsWith(colle(s)) : net(x[1]).includes(net(n))) }; garderVen(); chiffrer(); }
       const c = suivies().map(c => [aLire(c), c]).filter(x => x[0]).sort((a, b) => b[0] - a[0])[0]?.[1]; if (!c) break;
       await lireVente(c);
       await new Promise(f => setTimeout(f, 3500));
@@ -107,8 +128,9 @@ async function pomperVentes() {
   } catch { venStop = true; setTimeout(() => { venStop = false; if (visible()) pomperVentes(); }, 90000); }
   venFile = false;
 }
-const attend = c => aCoter(c) && !(vente(c)?.p > 0) && !c.pc && !cote(c) && !(col.m[c.k] > 0);
-function ecrirePrix(c, s) { const x = prix(c); const k = 'clprix' + (x ? '' : ' sans'), m = x ? U.eur(x.p) + (x.t ? ` (${x.t})` : '') : attend(c) && !panne ? '…' : 'Sans prix'; if (s.className !== k) s.className = k; if (s.textContent !== m) s.textContent = m; }
+// Sans prix pour l'instant, mais une source n'a pas encore répondu
+const attend = c => !prix(c) && (aCoter(c) && !cote(c) || frV(c) && (!ven || (c.pre ? listesDe(leClasseur()).some(n => !luT(n)) : !ven.t) || aLire(c) > 0 || c.pre && versionV(c) && !c.mo && !ven.c[cle(c) + '|']));
+function ecrirePrix(c, s) { const x = prix(c); const k = 'clprix' + (x ? '' : ' sans'), m = x ? U.eur(x.p) + (x.t ? ` (${x.t})` : '') : attend(c) ? 'Recherche…' : 'Sans prix'; if (s.className !== k) s.className = k; if (s.textContent !== m) s.textContent = m; }
 let plusTard = 0;
 function chiffrer() {
   // Jamais pendant que le doigt fait défiler : les prix s'écrivent une fois la page posée
@@ -116,7 +138,7 @@ function chiffrer() {
   ecrireTotal(); if (!tete) return; const T = cartes(), S = { a: [0, 0], m: [0, 0] }; let att = 0, rep = 0, dou = 0;
   for (const c of T) { const x = prix(c), g = etat(c) ? S.a : S.m; if (x?.h) dou++; else if (x) g[0] += x.p; else g[1]++; if (attend(c)) att++; if (x?.rep) rep++; const s = chiffres.get(c.k); if (s) ecrirePrix(c, s); }
   tete.a.textContent = U.eur(U.cents(S.a[0])); tete.an.textContent = S.a[1] ? `${S.a[1]} sans prix` : ''; tete.m.textContent = U.eur(U.cents(S.m[0])); tete.mn.textContent = S.m[1] ? `${S.m[1]} sans prix` : '';
-  tete.i.textContent = att ? panne ? 'Les cotes ne répondent pas pour le moment. Rouvre l\'onglet plus tard.' : `Recherche des cotes : encore ${pl(att, 'carte')}.` : col.r ? `${pl(rep, 'carte')} au repère Cardmarket, toutes langues et tous états.` : '';
+  tete.i.textContent = panne && att ? 'Les cotes ne répondent pas pour le moment. Nouvel essai dans un instant.' : att ? `Recherche des prix : encore ${pl(att, 'carte')}.` : col.r ? `${pl(rep, 'carte')} au repère Cardmarket, toutes langues et tous états.` : '';
   tete.i.hidden = !tete.i.textContent; if (dou && !att) { tete.i.textContent += ` ${dou} prix à vérifier, hors total.`; tete.i.hidden = false; }
 }
 // Les cotes de toutes les cartes se relisent une fois par jour, quand le classeur est à l'écran, celles que tu as d'abord
@@ -127,10 +149,10 @@ const enCours = new Set(), visible = () => box && !box.hidden && !document.hidde
 function pomper() {
   if (!visible() || panne) return;
   // Tes cartes rangées dans les autres classeurs comptent dans le total : leurs cotes se lisent aussi
-  const T = suivies().filter(c => aCoter(c) && !fraiche(c) && !enCours.has(cle(c))).sort((a, b) => !!etat(b) - !!etat(a) || !!cote(a) - !!cote(b));
+  const vue = c => !!c.bloc && !prix(c), T = suivies().filter(c => aCoter(c) && !fraiche(c) && !enCours.has(cle(c))).sort((a, b) => vue(b) - vue(a) || !!etat(b) - !!etat(a) || !!cote(a) - !!cote(b));
   while (actifs < 4 && T.length) {
     const c = T.shift(), k = cle(c); if (enCours.has(k)) continue; enCours.add(k); actifs++;
-    U.coter(c.id, c.lang || 'fr').then(q => { cotes[k] = { ...q, ...(cotes[k]?.f ? { cm: cotes[k].cm, f: 1 } : {}) }; rates = 0; }, e => { if (/404/.test(e.message)) cotes[k] = { b: 0, r: 0, rr: 0, vd: {}, d: Date.now() }; else if (++rates > 5) panne = true; })
+    U.coter(c.id, c.lang || 'fr').then(q => { cotes[k] = { ...q, ...(cotes[k]?.f ? { cm: cotes[k].cm, ce: cotes[k].ce, f: 1 } : {}) }; rates = 0; }, e => { if (/404/.test(e.message)) cotes[k] = { b: 0, r: 0, rr: 0, vd: {}, d: Date.now() }; else if (++rates > 5 && !panne) { panne = true; setTimeout(() => { panne = false; rates = 3; pomper(); }, 45000); } })
       .finally(() => { actifs--; setTimeout(() => enCours.delete(k), cotes[k] ? 0 : 6000); minuteur ||= setTimeout(() => { minuteur = 0; garderCotes(); chiffrer(); }, 1500); pomper(); });
   }
 }
@@ -159,7 +181,7 @@ function relier() {
   SCANS.regler(() => col.s?.code || ''); SCANS.envoyer();
   MEM ??= lien({ tel: WEB, lire: () => col, nettoyer, visible, dire: direPartage, poser(R, s) {
     if (R) { col.e = R.e; col.m = R.m; col.d = R.d; col.p = R.p; col.c = R.c; col.o = R.o; if (R.t) col.t = 1; if (!classeurs().some(c => c.id === cl)) cl = PIKA; }
-    col.s = s; U.garder(col); if (R) revoir(); } });
+    col.s = s; U.garder(col); if (R) { recaser(); revoir(); } } });
 }
 // L'écran ne change pas sous une fiche ouverte : il se met à jour à sa fermeture
 function revoir() { if (!box || box.hidden || !tete && !rub) return; if (document.querySelector('dialog.cldlg[open]')) { aRevoir = true; return; } aRevoir = false; const y = defile.y; dessiner(); defile.y = y; }
@@ -259,9 +281,8 @@ let couvrir = null;
 const faceDe = c => ({ nom: c.n, pk: c.id === PIKA ? 'Pikachu' : c.pk });
 // Tout ce qui sert rarement est rangé ici, pour garder l'écran simple
 function options() {
-  const lc = leClasseur(), X = [el('p', 'Prix des ventes réussies en priorité, sinon cote Near Mint ou prix en boutique, ajustés selon l\'état.', { className: 'mut' })]; let d; const b = (t, f) => X.push(bt(t, 'clopt', () => { d.close(); f(); }));
+  const X = [el('p', 'Prix des ventes réussies en priorité, sinon cote Near Mint ou prix en boutique, ajustés selon l\'état.', { className: 'mut' })]; let d; const b = (t, f) => X.push(bt(t, 'clopt', () => { d.close(); f(); }));
   b(col.r ? 'Retirer les repères Cardmarket' : 'Compléter avec les repères Cardmarket', () => { col.r = !col.r; garder(); dessiner(); }); b(col.s?.code ? 'Collection partagée' : WEB ? 'Relier à mon Mac' : 'Partager avec mon téléphone', partager);
-  if (lc?.h?.length) b(`Remettre ${lc.h.length > 1 ? `les ${lc.h.length} cartes retirées` : 'la carte retirée'}`, () => { delete lc.h; garder(); dessiner(); });
   if (cl !== PIKA) X.push(deuxFois('Supprimer ce classeur', 'Confirmer : supprimer ce classeur et ses cartes', () => { d.close(); for (const p of col.p.filter(p => chez(p, cl))) { delete col.e[p.k]; delete col.m[p.k]; } for (const o of [col.e, col.m]) for (const k in o) if (k.startsWith(cl + '-')) delete o[k]; col.p = col.p.filter(p => !chez(p, cl)); pre.delete(cl); col.c = col.c.filter(c => c.id !== cl); cl = PIKA; garder(); dessiner(); defile.y = 0; }));
   d = fenetre(nomDe(cl), ...X);
 }
@@ -322,8 +343,8 @@ function fenetre(titre, ...x) {
 function maj(c) { const y = defile.y; dessiner(); defile.y = y; [...box.querySelectorAll('.clpoche')].find(b => b.dataset.k === c.k)?.focus({ preventScroll: true }); }
 // Recherche eBay et Cardmarket de la version exacte
 function liens(c, e) {
-  const v = c.v || '', x = [[/sans holo/, 'logo non holo'], [/^Tampon Détective/, 'stamp'], [/^Code/, v.replace('Code ', '')], [/2020, tampon/, 'académie combat'], [/2022, tampon/, 'académie combat'], [/dos japonais/, 'world collection'], [/dos anglais/, 'world collection'], [/Toys/, 'toys r us'], [/Play!/, 'play pokemon'], [/Jumbo/, 'jumbo'], [/Cosmos/, 'cosmos'], [/Cracked/, 'cracked ice'], [/Water/, 'water web'], [/calendrier/, 'calendrier'], [/Journée/, 'pokemon day'], [/Copain/, 'copain ball'], [/Poké Ball/, 'poke ball'], [/Master Ball/, 'master ball'], [/Love Ball/, 'love ball'], [/Rapide/, 'rapide ball'], [/Sombre/, 'sombre ball'], [/Rocket$/, 'team rocket'], [/Reverse Énergie/, 'energie'], [/Horizons/, 'horizons'], [/Avant-première/, 'avant premiere'], [/Ligue/, 'ligue'], [/Professeur/, 'professeur'], [/flocon/, 'flocon'], [/queue de/, 'world collection'], [/Winner/, 'winner'], [/Ensemble/, 'pokemon ensemble'], [/20 ans/, 'stamp 20 ans'], [/^Tampon Pokémon GO/, 'stamp']].find(([r]) => r.test(v) && !/^Offerte/.test(v));
-  return U.liens({ nom: c.n, sous: '', carte: c.n, num: c.q || c.num || '', lang: c.lang || 'fr', etat: e || etat(c) || 'NM', cm: c.cm || motif(c) && cote(c)?.vd?.[c.cv]?.[0] || !c.ce && !motif(c) && cote(c)?.cm || 0, ce: c.ce || 0, variant: /^Reverse(?! sans)/i.test(v) ? 'rev' : 'normal', ed: v === 'Édition 1' ? 'first' : v === 'Illimitée' ? 'unl' : '', extra: x?.[1] || (c.perso && !c.pv ? v : '') });
+  const v = c.v || '', x = [[/sans holo/, 'logo non holo'], [/^Tampon Détective/, 'stamp'], [/^Code/, v.replace('Code ', '')], [/2020, tampon/, 'académie combat'], [/2022, tampon/, 'académie combat'], [/dos japonais/, 'world collection'], [/dos anglais/, 'world collection'], [/Toys/, 'toys r us'], [/Play!/, 'stamp'], [/Jumbo/, 'jumbo'], [/Cosmos/, 'cosmos'], [/Cracked/, 'cracked ice'], [/Water/, 'water web'], [/calendrier/, 'calendrier'], [/Journée/, 'pokemon day'], [/Copain/, 'copain ball'], [/Poké Ball/, 'poke ball'], [/Master Ball/, 'master ball'], [/Love Ball/, 'love ball'], [/Rapide/, 'rapide ball'], [/Sombre/, 'sombre ball'], [/Rocket$/, 'team rocket'], [/Reverse Énergie/, 'energie'], [/Horizons/, 'horizons'], [/Avant-première/, 'avant premiere'], [/Ligue/, 'ligue'], [/Professeur/, 'professeur'], [/flocon/, 'flocon'], [/queue de/, 'world collection'], [/Winner/, 'winner'], [/Ensemble/, 'pokemon ensemble'], [/20 ans/, 'stamp 20 ans'], [/^Tampon Pokémon GO/, 'stamp']].find(([r]) => r.test(v) && !/^Offerte/.test(v));
+  return U.liens({ id: c.id, nom: c.n, sous: '', carte: c.n, num: c.q || c.num || '', lang: c.lang || 'fr', etat: e || etat(c) || 'NM', cm: c.cm || motif(c) && cote(c)?.vd?.[c.cv]?.[0] || !c.ce && !motif(c) && cote(c)?.cm || 0, ce: c.ce || cote(c)?.ce || 0, variant: /^Reverse(?! sans)/i.test(v) ? 'rev' : 'normal', ed: v === 'Édition 1' ? 'first' : v === 'Illimitée' ? 'unl' : '', extra: x?.[1] || (c.perso && !c.pv ? v : '') });
 }
 // Sous ton prix : ce que j'estime de mon côté, et la vente récente qui attend confirmation
 function aide(c, e) {
@@ -338,24 +359,23 @@ function fiche(c) {
   for (const [k, nom] of Object.entries(U.CONDS)) { const b = bt(nom, '', () => { choix = k; marquer(); voir(); }); b.dataset.e = k; g.append(b); } marquer(); U.glisser?.(g);
   const v = visuel(c, true); v.classList.add('grand');
   const pv = el('strong', '', { className: 'clpv' }), note = el('p', '', { className: 'mut' }), L = el('div', null, { className: 'clliens' }), cm = el('a', 'Cardmarket', { target: '_blank', rel: 'noopener' }), eb = el('a', 'eBay : ventes réussies', { target: '_blank', rel: 'noopener' }), LG = el('div'); L.append(cm, eb);
-  const voir = () => { V.hidden = !(vente(c)?.i && vente(c).n > 0); const x = prix(c, choix), m = col.m[c.k], q = cote(c), r = q && repere(c, q), l = liens(c, choix); cm.href = l.cm; eb.href = l.sold; LG.replaceChildren(U.ligneLarge(l.large)); pv.textContent = x ? U.eur(x.p) : attend(c) && !panne ? 'Recherche de la cote…' : 'Sans prix';
-    note.textContent = [x?.t === 'ton prix' ? aide(c, choix) : x?.ven ? `${x.ven.reel ? 'Prix constaté : ' : 'Prix calculé : '}${x.ven.why}.${x.k < 1 ? ` Ici, ${U.pct(x.k)} de ${U.eur(U.cents(x.b))}, le prix Near Mint.` : ''}${x.ven.sur ? '' : ' À prendre avec prudence.'}` : x?.bou ? `${c.pc.n > 1 ? `Prix du milieu de ${c.pc.n} boutiques` : 'Prix demandé par une seule boutique'}, en ${U.CONDS[c.pc.e]}. Ce n'est pas un prix de vente constaté.${x.k < 1 ? ` Ici, ${U.pct(x.k)} de ${U.eur(x.b)} pour ton état.` : ''}${x.h ? ' Les boutiques ne sont pas d\'accord : il ne compte pas dans le total.' : ''}` : x?.k < 1 ? `Prix calculé : ${U.pct(x.k)} de ${U.eur(x.b)}, la cote Near Mint.` : x?.rep ? '' : x ? 'Cote Near Mint.' : attend(c) && !panne ? '' : 'Pas de cote française fiable pour cette version.', !x?.bou && !x?.ven && x?.b && q?.h ? 'Elle vient d\'une annonce isolée, bien au-dessus du marché : elle ne compte pas dans le total. Vérifie les ventes réussies, puis saisis ton prix.' : '', m > 0 && x && x.t !== 'ton prix' ? `Tu avais noté ${U.eur(m)} : ${x.p === m ? 'pareil' : U.eur(U.cents(Math.abs(x.p - m))) + (x.p > m ? ' de plus' : ' de moins')} aujourd'hui.` : '', r > 0 ? `Repère Cardmarket, ${c.pv ? 'toutes langues' : 'toutes langues et sans distinguer cette version'} : ${U.eur(r)}.` : ''].filter(Boolean).join(' '); };
+  const voir = () => { V.hidden = !(vente(c)?.i && vente(c).n > 0); const x = prix(c, choix), m = col.m[c.k], q = cote(c), r = q && repere(c, q), l = liens(c, choix); cm.href = l.cm; eb.href = l.sold; LG.replaceChildren(U.ligneLarge(l.large)); pv.textContent = x ? U.eur(x.p) : attend(c) ? 'Recherche du prix…' : 'Sans prix';
+    note.textContent = [x?.t === 'ton prix' ? aide(c, choix) : x?.ven ? `${x.ven.reel ? 'Prix constaté : ' : 'Prix calculé : '}${x.ven.why}.${x.k < 1 ? ` Ici, ${U.pct(x.k)} de ${U.eur(U.cents(x.b))}, le prix Near Mint.` : ''}${x.ven.sur ? '' : ' À prendre avec prudence.'}` : x?.bou ? `${c.pc.n > 1 ? `Prix du milieu de ${c.pc.n} boutiques` : 'Prix demandé par une seule boutique'}, en ${U.CONDS[c.pc.e]}. Ce n'est pas un prix de vente constaté.${x.k < 1 ? ` Ici, ${U.pct(x.k)} de ${U.eur(x.b)} pour ton état.` : ''}${x.h ? ' Les boutiques ne sont pas d\'accord : il ne compte pas dans le total.' : ''}` : x?.k < 1 ? `Prix calculé : ${U.pct(x.k)} de ${U.eur(x.b)}, la cote Near Mint.` : x?.rep ? '' : x ? 'Cote Near Mint.' : attend(c) ? '' : 'Pas de cote française fiable pour cette version.', !x?.bou && !x?.ven && x?.b && q?.h ? 'Elle vient d\'une annonce isolée, bien au-dessus du marché : elle ne compte pas dans le total. Vérifie les ventes réussies, puis saisis ton prix.' : '', m > 0 && x && x.t !== 'ton prix' ? `Tu avais noté ${U.eur(m)} : ${x.p === m ? 'pareil' : U.eur(U.cents(Math.abs(x.p - m))) + (x.p > m ? ' de plus' : ' de moins')} aujourd'hui.` : '', r > 0 ? `Repère Cardmarket, ${c.pv ? 'toutes langues' : 'toutes langues et sans distinguer cette version'} : ${U.eur(r)}.` : ''].filter(Boolean).join(' '); };
   const id = 'clp' + Math.random().toString(36).slice(2, 7), pi = el('input', null, { id, inputMode: 'decimal', placeholder: 'Facultatif', autocomplete: 'off', value: col.m[c.k] > 0 ? String(col.m[c.k]).replace('.', ',') : '' }); pi.onchange = () => { const n = parseFloat(pi.value.replace(/[\s€]/g, '').replace(',', '.')); noter(c.k, n); garder(); voir(); chiffrer(); };
   const B = el('details', null, { className: 'clbou' }), BL = c.pc?.l || [], lien = u => /^https:\/\//.test(u) ? u : '#';
   if (BL.length) { const u = el('ul'); for (const [n, p, s, j, a, st] of BL) { const li = el('li'); li.append(el('a', n, { href: lien(a), target: '_blank', rel: 'noopener noreferrer' }), ` : ${U.eur(p)}, ${U.CONDS[s] || 'état non précisé'}, ${st ? 'en stock' : 'épuisée'}`); u.append(li); }
     B.append(el('summary', `${pl(BL.length, 'annonce')} en boutique, dès ${U.eur(Math.min(...BL.map(o => o[1])))}`), u, el('p', `Prix demandés, relevés le ${BL.map(o => o[3]).sort().at(-1).split('-').reverse().join('/')}.`, { className: 'mut' })); }
   // Les dernières ventes ne se chargent que si tu les ouvres
   const V = el('details', null, { className: 'clbou' }), z = el('div'); V.append(el('summary', 'Dernières ventes réussies'), z); V.ontoggle = () => { if (!V.open || z.childElementCount) return; z.append(el('p', 'Chargement…', { className: 'mut' }));
-    U.ventes({ id: vente(c).i, detail: 1, ...specV(c) }).then(r => z.replaceChildren(...U.venVue(r)), () => { z.replaceChildren(); V.open = false; V.firstChild.textContent = 'Dernières ventes : réessaie dans un moment'; }); };
+    U.ventes({ id: vente(c).i, detail: 1, tcg: c.id, ...specV(c), ...(vente(c).ri ? { mots: 'reimp' } : {}) }).then(r => z.replaceChildren(...U.venVue(r)), () => { z.replaceChildren(); V.open = false; V.firstChild.textContent = 'Dernières ventes : réessaie dans un moment'; }); };
   const X = [v, ...(c.img || c.ref ? [bt('Tourner la carte en 3D', 'clbas', () => SC.enMain(c))] : []), el('p', [c.s, detail(c)].filter(Boolean).join(', '), { className: 'mut' }), ...(c.o ? [el('p', mot(c.o), { className: 'mut' })] : []), el('p', avant ? 'État de ta carte' : 'Tu l\'as ? Choisis son état', { className: 'clq' }), g, ok, ...(avant ? [bt('Je ne l\'ai plus', 'clbas', () => { delete col.e[c.k]; garder(); d.close(); maj(c); })] : []), pv, note, V, ...(c.pc ? [B] : []), L, LG];
   const F = c.id && !c.perso && (cl === PIKA || c.pre) ? cartes().filter(x => x.id === c.id && !x.perso) : [];
   if (F.length > 1) { const s = el('select', null, { id: id + 'v' }); F.forEach(x => s.append(el('option', [mot(x.v) || 'Normale', x.bloc].join(', '), { value: x.k }))); s.value = c.k; s.onchange = () => { const x = F.find(x => x.k === s.value); d.close(); fiche(x); }; X.push(el('label', 'Voir une autre version', { htmlFor: id + 'v' }), s); }
   X.push(el('label', 'Mon prix, en euros', { htmlFor: id }), pi);
-  if (c.pre && leClasseur()) X.push(deuxFois('Retirer cette carte du classeur', 'Confirmer : elle ne sera plus affichée ici', () => { (leClasseur().h ??= []).push(c.h || c.id); delete col.e[c.k]; delete col.m[c.k]; garder(); d.close(); dessiner(); }));
-  if (c.perso) X.push(deuxFois('Retirer du classeur', 'Confirmer : retirer cette carte', () => { col.p = col.p.filter(p => p.k !== c.k); delete col.e[c.k]; delete col.m[c.k]; garder(); d.close(); dessiner(); }));
+  if (c.perso) X.push(deuxFois('Supprimer cette carte ajoutée à la main', 'Confirmer : supprimer cette carte', () => { col.p = col.p.filter(p => p.k !== c.k); delete col.e[c.k]; delete col.m[c.k]; garder(); d.close(); dessiner(); }));
   voir(); d = fenetre(c.n, ...X); const lu = lireTout(c); if (lu) { if (pv.textContent === 'Sans prix') { pv.textContent = 'Recherche des ventes…'; note.textContent = ''; } lu.then(() => { if (d.isConnected) voir(); }); }
   // La bonne fiche Cardmarket se cherche une seule fois, à la première ouverture de la carte
-  if (c.id && !(cote(c)?.f && fraiche(c))) U.coter(c.id, c.lang || 'fr', true).then(q => { cotes[cle(c)] = q; garderCotes(); chiffrer(); if (d.isConnected) voir(); }).catch(() => {});
+  if (c.id && !(cote(c)?.f && fraiche(c))) U.coter(c.id, c.lang || 'fr', true).then(q => { if (q.panne) { if (!motif(c)) { c.cm ||= q.cm; c.ce ||= q.ce; } } else cotes[cle(c)] = q; garderCotes(); chiffrer(); if (d.isConnected) voir(); }).catch(() => {});
 }
 function ajouter() {
   if (cl !== PIKA) return ajouterCarte();
@@ -451,7 +471,7 @@ const decoder = t => nettoyer(JSON.parse(new TextDecoder().decode(Uint8Array.fro
 function nettoyer(o) {
   const e = {}, m = {}, j = {}, x = v => String(v || '').slice(0, 80), K = /^[\w.~-]{1,64}$/, liste = a => (Array.isArray(a) ? a : []).slice(0, 5000);
   for (const k in o.e) if (K.test(k) && typeof o.e[k] === 'string' && Object.hasOwn(U.CONDS, o.e[k])) e[k] = o.e[k]; for (const k in o.m || {}) if (K.test(k) && +o.m[k] > 0) { m[k] = U.cents(+o.m[k]); if (/^\d{4}-\d\d-\d\d$/.test(o.d?.[k])) j[k] = o.d[k]; }
-  const c = liste(o.c).filter(c => c && /^[a-z0-9]{1,20}$/.test(c.id) && c.id !== PIKA).map(c => { const y = { id: c.id, n: x(c.n) || 'Classeur' }; if (c.pk) y.pk = x(c.pk); const h = liste(c.h).filter(k => typeof k === 'string' && /^[\w.%!?-]{1,64}$/.test(k)); if (h.length) y.h = h; return y; }), I = new Set(c.map(c => c.id));
+  const c = liste(o.c).filter(c => c && /^[a-z0-9]{1,20}$/.test(c.id) && c.id !== PIKA).map(c => { const y = { id: c.id, n: x(c.n) || 'Classeur' }; if (c.pk) y.pk = x(c.pk); return y; }), I = new Set(c.map(c => c.id));
   const p = liste(o.p).filter(c => c && typeof c.k === 'string' && /^[px]/.test(c.k) && K.test(c.k)).map(c => { const y = { k: c.k, n: x(c.n) || cat.nom, s: x(c.s), num: x(c.num), v: x(c.v), sec: x(c.sec), perso: 1 }; if (c.q) y.q = x(c.q); if (typeof c.img === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(c.img)) y.img = c.img; if (I.has(c.cl)) y.cl = c.cl; if (typeof c.id === 'string' && /^[\w.-]{1,40}$/.test(c.id)) { y.id = c.id; y.lang = /^[a-z-]{2,5}$/i.test(c.lang) ? c.lang : 'fr'; y.pv = [1, 2].includes(c.pv) ? c.pv : 0; const im = c.ref?.image; y.ref = { id: c.id, localId: x(c.ref?.localId) }; if (typeof im === 'string' && im.startsWith('https://assets.tcgdex.net/')) y.ref.image = im.slice(0, 200); } return y; });
   // Cartes gradées et objets scellés
   const R = (i) => typeof i === 'string' && /^[\w.-]{1,40}$/.test(i), photo = v => typeof v === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(v), num = (v, a, b) => +v >= a && +v <= b ? +v : 0;
