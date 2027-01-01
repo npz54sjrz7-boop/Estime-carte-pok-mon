@@ -49,6 +49,7 @@ button.sun,#scan{background:var(--sun);border-color:var(--sun);color:#1b1500}
 #cname{font-size:1.5rem;line-height:1.2;overflow-wrap:anywhere}
 #opts>*+*{margin-top:14px}
 fieldset{border:0;padding:0;margin:0;min-width:0}legend{font-weight:600;font-size:.86rem;padding:0;margin-bottom:5px}
+#lotsel{display:flex;gap:9px;overflow-x:auto;padding:4px 2px 12px;margin-bottom:4px;scrollbar-width:none}#lotsel[hidden]{display:none}#lotsel button{flex:none;display:grid;gap:1px;text-align:left;padding:9px 16px;border-radius:18px;line-height:1.3}#lotsel span{font-size:.82rem;font-weight:400;opacity:.75}#lotsel [aria-pressed=true]{background:#17171c;border-color:#17171c;color:#fff}#lotscan{margin-left:auto}#lotdate{font-size:.85rem;opacity:.75;margin-top:6px}
 #chips{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
 #chips label{margin:0;position:relative;text-align:center;border:1px solid var(--line);background:var(--field);border-radius:11px;padding:7px 2px;font-size:1rem;line-height:1.25;cursor:pointer}
 #chips small{display:block;font-weight:400;font-size:.72rem;color:var(--mut)}
@@ -248,16 +249,16 @@ nav button{min-width:0;white-space:nowrap;font-size:clamp(.54rem,2.6vw,.7rem)!im
 <section><details><summary>Coefficients par état</summary><p class="mut" style="margin:10px 0 14px">Aucune base ne donne de prix français état par état. Quand au moins 3 ventes réussies annoncent l'état de ta carte, l'appli prend leur prix, sans pourcentage. Sinon, elle ramène les autres ventes à ton état avec ces pourcentages. Ces pourcentages sont des hypothèses : change-les si tes ventes montrent autre chose.</p>
 <div class="row" id="settings"></div><div class="bar"><button id="reset" type="button">Rétablir les pourcentages</button></div></details></section></div></div>
 
-<div id="v-lot" hidden><section id="lotnone" class="empty"><h2>Ton lot est vide</h2><p>Estime une carte, puis appuie sur « Ajouter au lot ». Le total et tes prix à proposer s'afficheront ici.</p><button type="button" class="main" id="lotgo">Estimer une carte</button></section>
-<div id="lotfull"><section class="price"><div class="tot"><div><p id="count"></p><div id="total" aria-live="polite"></div></div><div id="offers"></div></div></section>
-<section id="lotcards"><div class="head"><h2 class="rub">Cartes du lot</h2><button type="button" class="small" id="lotadd">Ajouter une carte</button></div><p id="lotwarn" class="alert"></p><p id="lotrange" class="mut" role="status"></p><div id="repbox" class="bar" hidden><button id="repbtn" type="button" class="small"></button></div>
+<div id="v-lot" hidden><div id="lotsel" role="group" aria-label="Tes lots" hidden></div><section id="lotnone" class="empty"><h2>Ton lot est vide</h2><p>Estime une carte, puis appuie sur « Ajouter au lot ». Le total et tes prix à proposer s'afficheront ici.</p><button type="button" class="main" id="lotgo">Estimer une carte</button></section>
+<div id="lotfull"><section class="price"><div class="tot"><div><p id="count"></p><div id="total" aria-live="polite"></div><p id="lotdate"></p></div><div id="offers"></div></div></section>
+<section id="lotcards"><div class="head"><h2 class="rub">Cartes du lot</h2><button type="button" class="small" id="lotscan" aria-label="Scanner d'autres cartes dans ce lot" hidden>Scanner</button><button type="button" class="small" id="lotadd" aria-label="Ajouter une carte à ce lot">Ajouter</button></div><p id="lotwarn" class="alert"></p><p id="lotrange" class="mut" role="status"></p><div id="repbox" class="bar" hidden><button id="repbtn" type="button" class="small"></button></div>
 <div class="line lotline cols" aria-hidden="true"><span></span><span>Carte</span><span>Nombre</span><span>Prix unitaire</span><span class="sum">Total</span><span></span></div><div id="lotrows"></div>
-<div class="bar"><button id="lotpdf" class="sun" type="button">Créer le rapport PDF</button><button id="lotcol" type="button">Ajouter à la collection</button><button id="lotcopy" type="button">Copier le récapitulatif</button><button id="lotclear" type="button">Vider le lot</button></div></section></div></div>
+<div class="bar"><button id="lotpdf" class="sun" type="button">Créer le rapport PDF</button><button id="lotcol" type="button">Ajouter à la collection</button><button id="lotcopy" type="button">Copier le récapitulatif</button><button id="lotclear" type="button">Supprimer le lot</button></div></section></div></div>
 
 <div id="v-ver" hidden></div>
 <div id="v-col" hidden></div>
 <div id="v-hist" hidden><section id="histnone" class="empty"><h2>Aucune carte pour l'instant</h2><p>Chaque carte que tu estimes s'enregistre ici toute seule.</p><button type="button" class="main" id="histgo">Estimer une carte</button></section>
-<section id="histfull"><div class="head"><h2 class="rub">Historique</h2><span class="mut" id="nhist"></span></div><p class="mut">Enregistré tout seul sur cet appareil. Touche une carte pour la rouvrir avec les prix du jour.</p><p id="histmsg" class="mut" role="status"></p><div id="hist"></div>
+<section id="histfull"><div class="head"><h2 class="rub">Historique</h2><span class="mut" id="nhist"></span></div><p class="mut">Tes 20 dernières estimations, gardées 5 jours sur cet appareil. Touche une carte pour la rouvrir avec les prix du jour.</p><p id="histmsg" class="mut" role="status"></p><div id="hist"></div>
 <div class="bar"><button id="histpdf" type="button">Créer le rapport PDF</button><button id="histclear" type="button">Tout effacer</button></div></section></div>
 
 <footer>Cote française : TCG Crew, tcgcrew.com. Fiches et prix Cardmarket : catalogue public Cardmarket. Prix TCGplayer fournis par TCGdex, images par TCGdex, Limitless, pokemon.com, Poképédia, pokemontcg.io et Scrydex, taux de change par Frankfurter. Estimation indicative, pour cartes loose (non gradées).</footer>
@@ -327,16 +328,16 @@ async function saveCarnet(){
   if(!carnet.ok)return;if(carnet.busy){carnet.again=true;return}
   carnet.busy=true;
   do{carnet.again=false;await null;
-    let ok=false;try{ok=(await fetch('/carnet',{method:'POST',headers:{'X-Estimateur':'1'},body:JSON.stringify({hist,lot,cfg,col:COL.lire()})})).ok}catch{}
+    let ok=false;try{ok=(await fetch('/carnet',{method:'POST',headers:{'X-Estimateur':'1'},body:JSON.stringify({hist,lot:tousLots(),lotS,cfg,col:COL.lire()})})).ok}catch{}
     if(!ok)$('linkmsg').textContent='Enregistrement impossible : relance l\'application pour ne pas perdre ton historique.';
   }while(carnet.again);
   carnet.busy=false;
 }
 async function openCarnet(){
   try{const r=await fetch('/carnet');if(!r.ok)throw 0;const d=await r.json();
-    if(Array.isArray(d.hist)){hist=[...hist.filter(h=>h===current),...d.hist.filter(h=>!current||h.date+h.carte!==current.date+current.carte)];lot=d.lot;cfg={c:{...DEFAULTS.c,...d.cfg?.c}}}
+    if(Array.isArray(d.hist)){hist=[...hist.filter(h=>h===current),...d.hist.filter(h=>!current||h.date+h.carte!==current.date+current.carte)];hist=frais(hist);lotS=d.lotS||null;trier(d.lot,gLot);cfg={c:{...DEFAULTS.c,...d.cfg?.c}}}
     if(d.col&&typeof d.col==='object')COL.poser(d.col);
-    carnet.ok=true;import('/collection.mjs').then(m=>m.demarrer(COL)).catch(()=>{});settings();renderLot();if(!$('v-hist').hidden)renderHist();saveCarnet();
+    carnet.ok=true;relierLots();import('/collection.mjs').then(m=>m.demarrer(COL)).catch(()=>{});settings();renderLot();if(!$('v-hist').hidden)renderHist();saveCarnet();
   }catch{$('linkmsg').textContent='Ton historique n\'a pas pu être lu. Relance l\'application.'}
 }
 let cfg=load('pk-cfg',null),hist=load('pk-hist',[]),card=null,last=null,req=0;
@@ -691,7 +692,7 @@ const tags=(x,noEtat)=>{const l=noEtat?[]:[el('span',x.etat,{className:'tag',tit
 // --- Écrans ---
 function show(v){
   for(const k of ['est','lot','hist','ver','col']){$('v-'+k).hidden=k!==v;if(k===v)$('t-'+k).setAttribute('aria-current','page');else $('t-'+k).removeAttribute('aria-current')}
-  if(v==='hist')renderHist();if(v==='lot'){stuck.clear();pump()}
+  if(v==='hist')renderHist();if(v==='lot'){stuck.clear();pump();LOTS?.synchro()}
 }
 // Pastille d'une rangée de choix : elle suit le choix en cours, ou le doigt quand on la fait glisser
 const derniere={};var chips;
@@ -753,8 +754,10 @@ async function openCol(){
 $('t-col').onclick=()=>openCol();if(/^#(col|relier)=/.test(location.hash))openCol();
 $('t-ver').onclick=()=>openVer();$('doute').onclick=()=>openVer({id:card.id,lang:card.lang,variant:$('variant').value});
 // --- Historique automatique : une ligne par carte et par état, mise à jour tant que la carte est ouverte ---
-let current=null;const HMAX=300;
-if(!Array.isArray(hist))hist=[];
+// Gardé 5 jours, 20 cartes au plus
+let current=null;const HMAX=20,HJOURS=5,JOUR=864e5;
+const frais=l=>l.filter(h=>h===current||Date.now()-Date.parse(h.date)<HJOURS*JOUR).slice(0,HMAX);
+if(!Array.isArray(hist))hist=[];hist=frais(hist);
 const day=d=>new Date(d).toDateString();
 const keepHist=()=>{$('histmsg').textContent=store('pk-hist',hist)?'':'Ton navigateur bloque l\'enregistrement : l\'historique sera perdu en fermant la page.'};
 function record(){
@@ -765,6 +768,7 @@ function record(){
 // Quand on quitte la carte : on enlève la ligne identique plus ancienne du même jour
 function closeHist(){if(!current)return;const c=current;hist=hist.filter(h=>h===c||h.carte!==c.carte||h.etat!==c.etat||day(h.date)!==day(c.date));current=null;keepHist()}
 function renderHist(){
+  hist=frais(hist);
   $('histnone').hidden=!!hist.length;$('histfull').hidden=!hist.length;$('nhist').textContent=`${hist.length} estimation${hist.length>1?'s':''}`;
   const out=[],t=new Date(),y=new Date();y.setDate(y.getDate()-1);let d='';
   for(const h of hist){
@@ -781,13 +785,29 @@ function renderHist(){
 }
 $('histclear').onclick=()=>{if(confirm('Effacer tout l\'historique ? Il ne pourra pas être récupéré. Ton lot n\'est pas touché.')){hist=[];current=null;keepHist();renderHist()}};
 // --- Lot : cartes ajoutées, total et prix à proposer ---
-let lot=load('pk-lot',[]);if(!Array.isArray(lot))lot=[];
+// Chaque scan fait son lot. « lot » est celui affiché, « autres » les autres. Une ligne porte u : son identifiant, g : son lot, t : l'heure d'ajout.
+const LJOURS=15,uid=()=>Math.random().toString(36).slice(2,10)+Date.now().toString(36);
+let lot=[],autres=[],gLot='',lotS=load('pk-lot-s',null),LOTS=null;
+const tousLots=()=>[...autres,...lot];
+const dater=l=>{for(const x of l){x.u??=uid();x.t??=Date.now();x.g??=gLot||=uid();x.localId??=''}};
+const groupes=()=>{const m=new Map();for(const x of tousLots()){const a=m.get(x.g)||{g:x.g,n:0,de:x.t,a:x.t};a.n+=x.nb;a.de=Math.min(a.de,x.t);a.a=Math.max(a.a,x.t);m.set(x.g,a)}return [...m.values()].sort((a,b)=>b.de-a.de)};
+// Répartit les lignes, efface les lots sans ajout depuis 15 jours, et affiche le lot g, sinon le plus récent
+function trier(T,g,fixe){
+  lot=[];gLot='';autres=Array.isArray(T)?T.filter(x=>x&&typeof x==='object'&&x.carte):[];const a=uid();for(const x of autres)x.g??=a;dater(autres);
+  const G=groupes(),ok=new Set(G.filter(x=>Date.now()-x.a<LJOURS*JOUR).map(x=>x.g)),L=autres.filter(x=>ok.has(x.g)),vu=fixe||ok.has(g)?g:G.find(x=>ok.has(x.g))?.g||'';
+  gLot=vu;lot=L.filter(x=>x.g===vu);autres=L.filter(x=>x.g!==vu);
+}
+trier(load('pk-lot',[]),load('pk-lot-g',''));
+const voirLot=g=>{trier(tousLots(),g);try{localStorage.setItem('pk-lot-g',JSON.stringify(gLot))}catch{}renderLot()};
 const DECOTES=[30,50,70];
 const lotTotal=l=>cents(l.reduce((t,x)=>t+(x.prix>0?x.prix*x.nb:0),0)),lotCount=l=>l.reduce((t,x)=>t+x.nb,0),cartes=n=>`${n} carte${n>1?'s':''}`;
-const keepLot=(msg='')=>{$('lotmsg').textContent=store('pk-lot',lot)?msg:'Ton navigateur bloque l\'enregistrement : le lot sera perdu en fermant la page.'};
+const keepLot=(msg='')=>{dater(lot);LOTS?.bientot();$('lotmsg').textContent=store('pk-lot',tousLots())?msg:'Ton navigateur bloque l\'enregistrement : le lot sera perdu en fermant la page.'};
 function lotSum(){
   const n=lotCount(lot),wait=lotCount(lot.filter(x=>x.attente&&!x.main)),none=lotCount(lot.filter(x=>!(x.prix>0)))-wait,calc=lotCount(lot.filter(x=>x.prix>0&&x.k<1)),low=lotCount(lot.filter(x=>x.prix>0&&!(x.k<1)&&x.conf==='faible')),t=lotTotal(lot);
   $('lotnone').hidden=!!lot.length;$('lotfull').hidden=$('golot').hidden=!lot.length;$('nlot').hidden=!n;$('nlot').textContent=n;
+  const G=groupes(),moi=G.find(x=>x.g===gLot),dt=(d,o)=>new Date(d).toLocaleString('fr-FR',o).replace(/^1 /,'1er '),JM={day:'numeric',month:'long'},HM={hour:'2-digit',minute:'2-digit'};
+  $('lotsel').hidden=G.length<2;$('lotsel').replaceChildren(...(G.length<2?[]:G.map(x=>{const b=el('button',null,{type:'button'});b.setAttribute('aria-pressed',x.g===gLot);b.append(el('strong',`${dt(x.de,JM)}, ${dt(x.de,HM)}`),el('span',cartes(x.n)));b.onclick=()=>voirLot(x.g);return b})));
+  $('lotdate').textContent=moi?`Lot du ${dt(moi.de,JM)}, effacé tout seul le ${dt(moi.a+LJOURS*JOUR,JM)}.`+(LOTS&&codeLots()?LOTS.etat==='erreur'?' '+LOTS.erreur:' Partagé entre tes appareils.':''):'';
   $('count').textContent=`Total du lot, ${cartes(n)}`;$('total').textContent=eur(t);
   const w=[wait?`${wait} en cours d'estimation`:'',none?`${none} sans prix, non comptée${none>1?'s':''}`:'',calc?`${calc} prix calculé${calc>1?'s':''} par coefficient`:'',low?`${low} cote${low>1?'s':''} peu fiable${low>1?'s':''}`:''].filter(Boolean);
   $('lotwarn').textContent=w.length?`À vérifier avant de proposer : ${w.join(', ')}.`:'';
@@ -796,6 +816,7 @@ function lotSum(){
 }
 const drawn=new Map(); // carte du lot -> mise à jour de sa ligne
 function renderLot(){
+  if(!lot.length&&autres.length&&!live.on)trier(autres,'');
   drawn.clear();
   $('lotrows').replaceChildren(...lot.map(x=>{
     const line=el('div',null,{className:'line lotline'}),who=el('div',null,{className:'who'}),tg=el('div'),nom=title(x),sum=el('div',null,{className:'sum'});
@@ -824,7 +845,26 @@ function addLot(x){
   renderLot();keepLot((x.prix>0?'Ajoutée':'Ajoutée sans prix : saisis-le dans « Mon lot »')+`. Lot : ${cartes(lotCount(lot))}, ${eur(lotTotal(lot))}.`);
 }
 $('addlot').onclick=()=>{const x=snap();closeHist();addLot(x)};
-$('lotclear').onclick=()=>{if(confirm('Vider tout le lot ? Il ne pourra pas être récupéré.')){lot=[];keepLot();renderLot()}};
+$('lotclear').onclick=()=>{if(confirm(`Supprimer ce lot de ${cartes(lotCount(lot))} ? Il ne pourra pas être récupéré${LOTS&&codeLots()?', ni ici ni sur ton autre appareil':''}.`)){lot=[];gLot='';keepLot();renderLot()}};
+// --- Lots partagés entre le téléphone et le Mac, avec le même code que la collection ---
+const codeLots=()=>COL.lire()?.s?.code||'';
+async function relierLots(){
+  if(LOTS)return;let m;try{m=await import('/lots.mjs')}catch{return}if(LOTS)return;
+  LOTS=m.partager({code:codeLots,tous:tousLots,etat:()=>lotS,occupe:()=>live.on,visible:()=>!$('v-lot').hidden&&!document.hidden&&!live.on,dire:()=>lotSum(),garder:()=>store('pk-lot',tousLots()),
+    photos:{lire:k=>phDo('readonly',p=>p.get(k)),ecrire:(k,v)=>phDo('readwrite',p=>p.put(v,k)),cles:()=>phDo('readonly',p=>p.getAllKeys())},
+    poser(L,s){
+      lotS=s;
+      if(L){
+        // Les lignes déjà là gardent leur objet : une estimation en cours continue dessus
+        const A=new Map(tousLots().map(x=>[x.u,x])),G=new Set(tousLots().map(x=>x.g)),nouveau=L.some(x=>!G.has(x.g));
+        trier(L.map(x=>{const y=A.get(x.u);if(!y)return x;for(const k in y)if(!(k in x))delete y[k];return Object.assign(y,x)}),nouveau&&$('v-lot').hidden&&!live.on?'':gLot,live.on);
+        const f=document.activeElement;if(f?.tagName==='INPUT'&&$('lotrows').contains(f)){lotSum();f.addEventListener('blur',()=>renderLot(),{once:true})}else renderLot();
+        pump();
+      }
+      try{localStorage.setItem('pk-lot-s',JSON.stringify(lotS))}catch{}store('pk-lot',tousLots());
+    }});
+  LOTS.synchro();
+}
 $('lotcopy').onclick=async()=>{
   const t=lotTotal(lot),b=$('lotcopy'),txt=lot.map(x=>`${x.nb} x ${x.carte} (${x.etat}) : ${x.prix>0?eur(cents(x.prix*x.nb))+(x.k<1?' (prix calculé)':''):'sans prix'}`).join('\n')+`\n\nTotal : ${eur(t)}\n`+DECOTES.map(d=>`Décote ${d} % : ${eur(cents(t*(100-d)/100))}`).join('\n');
   try{await navigator.clipboard.writeText(txt);b.textContent='Copié'}catch{b.textContent='Copie impossible'}setTimeout(()=>b.textContent='Copier le récapitulatif',2000);
@@ -841,7 +881,7 @@ let phBase=null;
 const phDb=()=>phBase??=new Promise((ok,ko)=>{const q=indexedDB.open('pk-photos',1);q.onupgradeneeded=()=>q.result.createObjectStore('p');q.onsuccess=()=>ok(q.result);q.onerror=()=>{phBase=null;ko(q.error)}});
 const phDo=async(mode,f)=>{const d=await phDb();return new Promise((ok,ko)=>{const t=d.transaction('p',mode),q=f(t.objectStore('p'));t.oncomplete=()=>ok(q.result);t.onerror=t.onabort=()=>ko(t.error)})};
 // Au démarrage, on efface les photos des cartes qui ne sont plus dans le lot
-setTimeout(async()=>{try{for(const k of await phDo('readonly',p=>p.getAllKeys()))if(!lot.some(x=>x.ph===k))await phDo('readwrite',p=>p.delete(k))}catch{}},4000);
+setTimeout(async()=>{try{for(const k of await phDo('readonly',p=>p.getAllKeys()))if(!tousLots().some(x=>x.ph===k))await phDo('readwrite',p=>p.delete(k))}catch{}},4000);
 const toJpeg=async c=>{const b=await new Promise(ok=>c.toBlob(ok,'image/jpeg',.82));return {data:new Uint8Array(await b.arrayBuffer()),w:c.width,h:c.height}};
 const copyOf=c=>{const o=el('canvas',null,{width:c.width,height:c.height});o.getContext('2d').drawImage(c,0,0);return o};
 // Découpe la carte dans l'image de la caméra ou la photo importée, la redresse, et la range avec la carte du lot
@@ -850,7 +890,7 @@ async function keepShot(x,src,v){
     if(!v){const m=(await look(await createImageBitmap(src),true)).find(y=>y.id===x.id);if(!m||m.s<.6)return;v=m.v}
     const f=await look(await createImageBitmap(src),false,x.id,v),[s,dx,dy,a]=f.length?f:[...v,0],w=560,h=781,k=w/(s*src.width),c=el('canvas',null,{width:w,height:h}),g=c.getContext('2d');
     g.imageSmoothingQuality='high';g.translate(w/2,h/2);g.scale(k,k);g.rotate(-(a||0));g.drawImage(src,-(.5+dx)*src.width,-(.5+dy)*src.height);
-    const j=await toJpeg(c),id=x.id+'-'+Date.now();await phDo('readwrite',p=>p.put(j,id));if(lot.includes(x)){x.ph=id;keepLot()}
+    const j=await toJpeg(c),id=x.id+'-'+Date.now();await phDo('readwrite',p=>p.put(j,id));if(tousLots().includes(x)){x.ph=id;keepLot()}
   }catch{}
 }
 let shot=null; // dernière photo importée, en attente de l'ajout au lot
@@ -1043,17 +1083,17 @@ function autoSnap(c,etat){
 }
 async function priceOne(x){
   const c=await loadCard(x.id,x.lang);if(c.crew?.panne)throw Error('cote');
-  if(!lot.includes(x))return;
+  if(!tousLots().includes(x))return;
   const {lo,mid,hi,...s}=autoSnap(c,x.etat);
   if(x.main){s.prix=x.prix;s.conf='';s.k=1}
   Object.assign(x,s);delete x.attente;
   const h={date:new Date().toISOString(),...s,etat:x.etat,stamp:'',extra:'',edition:'unl',lo,mid,hi,prix:cents(mid)};
-  hist=hist.filter(z=>z===current||z.carte!==h.carte||z.etat!==h.etat||day(z.date)!==day(h.date));hist.splice(current?1:0,0,h);hist.length=Math.min(hist.length,HMAX);
+  hist=hist.filter(z=>z===current||z.carte!==h.carte||z.etat!==h.etat||day(z.date)!==day(h.date));hist.splice(current?1:0,0,h);hist=frais(hist);
   keepHist();keepLot();drawn.get(x)?.();lotSum();liveSum(x);
 }
 function pump(){
   while(working.size<2){
-    const x=lot.find(x=>x.attente&&x.id&&!working.has(x)&&!stuck.has(x));if(!x)return;
+    const x=tousLots().find(x=>x.attente&&x.id&&!working.has(x)&&!stuck.has(x));if(!x)return;
     working.add(x);
     priceOne(x).catch(()=>{const n=(tries.get(x)||0)+1;tries.set(x,n);stuck.add(x);if(n%3)setTimeout(()=>{stuck.delete(x);pump()},4000*n)}).finally(()=>{working.delete(x);pump()});
   }
@@ -1061,7 +1101,7 @@ function pump(){
 // --- Scan en continu : la caméra lit les cartes à la chaîne et remplit le lot ---
 const LAB=web&&isSecureContext&&navigator.mediaDevices?.getUserMedia?'Importer une photo':'Scanner une carte';
 const live={run:0,on:false,last:null,seen:new Map(),added:0};
-$('live').hidden=LAB==='Scanner une carte';$('scan').querySelector('span').textContent=LAB;
+$('live').hidden=$('lotscan').hidden=LAB==='Scanner une carte';$('scan').querySelector('span').textContent=LAB;
 for(const k in CONDS)$('lvetat').add(new Option(CONDS[k],k));
 const hint=t=>{if($('lvhint').textContent!==t)$('lvhint').textContent=t},sleep=ms=>new Promise(r=>setTimeout(r,ms)),key=(id,lang)=>lang+'/'+id;
 function liveSum(x){
@@ -1086,6 +1126,7 @@ function beep(){
 function liveAdd(c,lang,copy){
   const s=copy?null:live.asking&&live.shot||{c:copyOf(lvC),vu:live.vu||[]};live.shot=null;
   const x=copy?{...c}:{num:label(c.c.localId,c.sid,c.off),variant:'normal',id:c.c.id,lang,image:c.c.image,localId:c.c.localId,nom:c.c.name,sous:[c.setName,label(c.c.localId,c.sid,c.off),lang.toUpperCase()].join(', ')};
+  delete x.u;delete x.t;delete x.g;
   Object.assign(x,{carte:x.nom+', '+x.sous,etat:$('lvetat').value,prix:0,conf:'',base:0,k:1,main:false,nb:1,attente:true});
   lot.push(x);live.seen.set(key(x.id,lang),x);live.last=x;live.skip=live.sig;live.typed=live.asking;live.added++;live.neuf.add(x);livePick(null);
   if(s)keepShot(x,s.c,(s.vu.find(y=>y.id===x.id)||(s.vu[0]?.s>.5?s.vu[0]:0))?.v||[.88,0,0]);
@@ -1170,7 +1211,10 @@ async function setFlash(on){
   $('lvflash').setAttribute('aria-pressed',live.flash);
 }
 $('lvflash').onclick=()=>setFlash(!live.flash);
-$('live').onclick=async()=>{
+// Depuis l'accueil, un scan commence un nouveau lot. « Scanner », dans le lot, continue celui affiché.
+$('live').onclick=()=>scanner(true);$('lotscan').onclick=()=>scanner(false);
+async function scanner(nouveau){
+  live.avant=gLot;if(nouveau){autres=tousLots();lot=[];gLot=''}
   closeHist();const run=++live.run;Object.assign(live,{on:true,last:null,sig:null,skip:null,ban:'',again:false,added:0,neuf:new Set()});live.seen=new Map(lot.filter(x=>x.id).map(x=>[key(x.id,x.lang),x]));
   $('livedlg').showModal();livePick(null);liveLast();liveSum();hint('Ouverture de la caméra…');
   try{live.audio??=new AudioContext();live.audio.resume()}catch{}
@@ -1179,9 +1223,9 @@ $('live').onclick=async()=>{
   hint('Préparation du lecteur (plus long la première fois)…');
   try{await Promise.all([ocr(),index('fr'),look()])}catch{if(run===live.run)hint('Le lecteur n\'a pas pu se charger. Vérifie ta connexion, puis relance le scan.');return}
   if(run!==live.run)return;hint('Place une carte dans le cadre.');liveLoop(run);
-};
+}
 $('lvend').onclick=()=>$('livedlg').close();
-$('livedlg').onclose=()=>{live.on=false;live.flash=false;$('lvflash').setAttribute('aria-pressed','false');live.run++;live.stream?.getTracks().forEach(t=>t.stop());live.stream=null;$('lvcam').srcObject=null;live.lock?.release().catch(()=>{});live.lock=null;livePick(null);if(live.added){go('lot');$('lotrange').textContent='';rangerLot([...live.neuf].filter(x=>lot.includes(x)),true)}};
+$('livedlg').onclose=()=>{live.on=false;live.flash=false;$('lvflash').setAttribute('aria-pressed','false');live.run++;live.stream?.getTracks().forEach(t=>t.stop());live.stream=null;$('lvcam').srcObject=null;live.lock?.release().catch(()=>{});live.lock=null;livePick(null);if(!lot.length)trier(autres,live.avant);renderLot();LOTS?.bientot();if(live.added){go('lot');$('lotrange').textContent='';rangerLot([...live.neuf].filter(x=>lot.includes(x)),true)}};
 // Au retour sur l'appli, la caméra peut avoir été coupée par le téléphone
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&live.on&&live.stream){if(live.stream.getVideoTracks()[0]?.readyState!=='live')liveCam().catch(()=>hint('La caméra s\'est coupée. Relance le scan.'));else $('lvcam').play().catch(()=>{})}});
 
@@ -1221,6 +1265,6 @@ document.addEventListener('click',e=>{
 $('cmcopy').onclick=async()=>{const b=$('cmcopy'),t=b.textContent;try{await navigator.clipboard.writeText($('l-cmh').href);b.textContent='Lien copié : colle-le dans Safari ou Chrome'}catch{b.textContent='Copie impossible'}setTimeout(()=>b.textContent=t,3500)};
 if(web)setTimeout(()=>index('fr').catch(()=>{}),300);
 if(location.protocol==='file:'){$('linkmsg').textContent='Ouvre l\'estimateur avec l\'application : ici, la cote française est absente et Cardmarket peut bloquer les liens.';$('linkmsg').className='bad'}
-settings();renderLot();pump();if(onMac)openCarnet();else{navigator.storage?.persist?.().catch(()=>{});if(web&&load('pk-col',null)?.s?.code&&$('v-col').hidden)setTimeout(()=>import('/collection.mjs').then(m=>m.demarrer(COL)).catch(()=>{}),1500)}index('fr').catch(()=>{});
+settings();renderLot();pump();if(onMac)openCarnet();else{setTimeout(relierLots,1200);navigator.storage?.persist?.().catch(()=>{});if(web&&load('pk-col',null)?.s?.code&&$('v-col').hidden)setTimeout(()=>import('/collection.mjs').then(m=>m.demarrer(COL)).catch(()=>{}),1500)}index('fr').catch(()=>{});
 fan();
 </script></body></html>
