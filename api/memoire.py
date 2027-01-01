@@ -49,7 +49,7 @@ class handler(BaseHTTPRequestHandler):
     def faire(self, f):
         if not self.permis(): return self.rendre(403, {'erreur': 'code'})
         # Une page restée ouverte sur l'ancienne version ne connaît pas les cartes gradées ni les objets scellés et les effacerait
-        if self.headers.get('X-Format') != '6': return self.rendre(503, {'erreur': 'version'})
+        if self.headers.get('X-Format') != '7': return self.rendre(503, {'erreur': 'version'})
         try: return f()
         except Refus as e: return self.rendre(503, {'erreur': str(e)})
         except ValueError: return self.rendre(400, {'erreur': 'illisible'})
