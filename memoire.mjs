@@ -4,7 +4,7 @@
 
 const sig = s => { let h = 7; for (let i = 0; i < s.length; i++) h = h * 31 + s.charCodeAt(i) | 0; return s.length + ':' + h; };
 
-const ligne = x => Object.entries(x.img ? { ...x, img: sig(x.img) } : x).filter(([, v]) => v !== undefined && v !== '').sort(([a], [b]) => a < b ? -1 : 1);
+const resume = x => x.img ? { ...x, img: sig(x.img) } : x, ligne = x => Object.entries({ ...resume(x), ...(x.df ? { df: x.df.map(resume) } : {}), ...(x.m3 ? { m3: x.m3.map(sig) } : {}) }).filter(([, v]) => v !== undefined && v !== '').sort(([a], [b]) => a < b ? -1 : 1);
 // Collection mise à plat : une ligne par état, prix noté, carte ajoutée et classeur. Une photo y est résumée.
 export function aplat(c) {
   const o = {};
@@ -51,7 +51,7 @@ export function lien(o) {
   const M = { etat: '', erreur: '', quand: 0 };
   async function appel(s, corps) {
     const r = await fetch('/memoire', { method: corps ? 'POST' : 'GET', body: corps, cache: 'no-store', signal: AbortSignal.timeout(50000), keepalive: !!corps && corps.length < 50000,
-      headers: { 'X-Estimateur': '1', 'X-Format': '7', 'X-Code': s.code, ...(s.v ? { 'X-Version': s.v } : {}) } });
+      headers: { 'X-Estimateur': '1', 'X-Format': '8', 'X-Code': s.code, ...(s.v ? { 'X-Version': s.v } : {}) } });
     if (r.status === 412) return { conflit: 1 };
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw Error(MOTS[r.status === 413 ? 'taille' : j.erreur] || 'La mémoire commune ne répond pas. Nouvel essai automatique.');

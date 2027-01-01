@@ -1,5 +1,5 @@
 // Ce que contient chaque produit scellé français : les boosters de chaque série et la carte promo.
-// contenus.json : p = [nom, type, [[série, nombre]], total, promos, nombre de boutiques (0 : Poképédia), illustration], i = numéro Cardmarket → p, r = boosters par type et par série, a = illustration de chaque série
+// contenus.json : p = [nom, type, [[série, nombre]], total, promos, nombre de boutiques (0 : Poképédia), illustration, vrai visuel], v = visuels des boosters, ETB et lots de chaque série, i = numéro Cardmarket → p, r = boosters par type et par série, a = illustration de chaque série
 let D = null, attente = null, parMots = null;
 const net = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/œ/g, 'oe').replace(/[^a-z0-9+]+/g, ' ').trim();
 const VIDES = new Set('coffret boite pokebox tin tins box collection pokemon de du des la le les l d avec et en au aux a un une fr francais scelle neuf jcc tripack blister pin pins s dresseur elite etb'.split(' ')), mots = t => [...new Set(net(t).split(' ').filter(m => m && !VIDES.has(m)))].sort();
@@ -18,12 +18,20 @@ const SOMME = L => L.reduce((a, b) => a + b[1], 0), type = { etb: 'un Coffret Dr
 export function contenu(x) {
   if (x.t === 'booster' || x.k?.[0] === 'g') return null; const p = fiche(x), promo = p?.[4]?.length ? p[4] : [];
   if (x.b?.length) return { l: x.b, n: SOMME(x.b), promo, dit: 'Contenu noté par toi.', moi: 1 };
-  if (p) return { l: p[2], n: p[3], promo, dit: !p[2].length ? 'Le nombre est connu, pas le détail : les séries ont changé d\'un tirage à l\'autre.' : p[5] ? `Version française, d'après ${p[5]} boutiques.` : 'Version française, d\'après Poképédia.' };
+  if (p) return { l: p[2], n: p[3], promo, dit: !p[2].length ? 'Le nombre est connu, pas le détail : les séries ont changé d\'un tirage à l\'autre.' : p[5] ? `Version française, d'après ${p[5]} sites français.` : 'Version française, d\'après Poképédia.' };
   const n = net(x.n), un = +(n.match(/\b(\d{1,2}) boosters?\b/) || [])[1] || 0, s = x.s && D?.r[x.t]?.[x.s];
   if (s && !(x.t === 'blister' && !/tripack|3 pack|3 boosters/.test(n)) && !(x.t === 'display' && /mini ?tin|blister|pokebox|tin\b|case/.test(n))) { const q = x.t === 'display' && un ? un : s; return { l: [[x.s, q]], n: q, promo, dit: `C'est le contenu habituel d'${type[x.t]} de cette série.` }; }
   return un ? { l: [], n: un, promo, dit: 'Le nombre vient du nom du produit. Les séries ne sont pas connues.' } : null;
 }
 // L'illustration : celle que tu as choisie, sinon la carte promo du produit, sinon une carte de la série
 export function illustration(x) { if (x.ref?.id) return x.ref; const p = fiche(x); return carte(p?.[6]) || carte(D?.a[x.s]) || carte(D?.a[(p?.[2] || []).find(a => a[0])?.[0]]) || null; }
+// Le vrai emballage : { av, ar } décrits dans emballages.mjs. Pour un booster, celui du Pokémon choisi ; sinon le premier de la série
+export function emballage(x) {
+  if (!D?.v || x.k?.[0] === 'g') return null; const p = x.t === 'booster' ? null : fiche(x); if (p?.[7] && !(x.t === 'etb' && D.v.e[x.s])) return { av: p[7] };
+  const L = D.v[{ booster: 'b', etb: 'e', bundle: 'l' }[x.t]]?.[x.s]; if (!L) return p?.[7] ? { av: p[7] } : null;
+  const dit = ' ' + net([x.v, x.n, p?.[0]].filter(Boolean).join(' ')) + ' ', score = a => net(a[0]).split(' ').filter(m => m.length > 3 && !['forme', 'gigamax', 'mega'].includes(m) && dit.includes(' ' + m + ' ')).length, b = L.reduce((m, a) => score(a) > score(m) ? a : m); return { av: b[1], ar: b[2], choix: score(b) > 0 };
+}
+// Les illustrations d'un booster, pour choisir la sienne
+export const pochettes = s => (D?.v?.b[s] || []).map(a => ({ n: a[0], v: a[1] }));
 export const serie = s => carte(D?.a[s]) || null, series = () => D ? Object.keys(D.a).sort((a, b) => a.localeCompare(b, 'fr')) : [];
 export function chercher(q) { const M = mots(q); if (!D || !M.length) return []; return D.p.filter(p => p[2].length).map(p => { const n = ' ' + net(p[0]) + ' '; return [p, M.every(m => n.includes(' ' + m)), n.length]; }).filter(a => a[1]).sort((a, b) => a[2] - b[2]).slice(0, 12).map(a => ({ n: a[0][0], l: a[0][2] })); }

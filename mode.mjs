@@ -22,7 +22,7 @@ export function couverture(el, { nom, pk }, mini) {
     + L.map((l, i) => `<text x="162" y="${y0 + i * T * 1.1}" font-size="${T}" fill="url(#${k}a)" stroke="${z.fil}">${net(l)}</text>`).join('') + '</svg>';
   c.append(el('i', null, { className: 'mcpiq' }), s); return c;
 }
-export function ouvrir({ el, titre, couv, cartes, poche, apres }) {
+export function ouvrir({ el, titre, couv, cartes, poche, apres, dos }) {
   const d = el('dialog', null, { className: 'mc' }), haut = el('div', null, { className: 'mchaut' }), nomv = el('strong', titre), x = el('button', 'Fermer', { type: 'button' }), scene = el('div', null, { className: 'mcscene' }), livre = el('div', null, { className: 'mclivre' }), G = el('div', null, { className: 'mcpage g' }), D = el('div', null, { className: 'mcpage d' }), bas = el('div', null, { className: 'mcbas' }), prec = el('button', '‹', { type: 'button' }), suiv = el('button', '›', { type: 'button' }), ou = el('input', null, { type: 'range', min: 0, step: 1 }), dit = el('span', null, { className: 'mcdit' });
   d.setAttribute('aria-label', 'Mode classeur : ' + titre); prec.setAttribute('aria-label', 'Page précédente'); suiv.setAttribute('aria-label', 'Page suivante'); ou.setAttribute('aria-label', 'Aller à une page'); dit.setAttribute('role', 'status');
   haut.append(nomv, x); livre.append(el('div', null, { className: 'mctranche' }), G, D); scene.append(livre); const rang = el('div', null, { className: 'mcrang' }); rang.append(prec, ou, suiv); bas.append(dit, rang); d.append(haut, scene, bas);
@@ -35,9 +35,11 @@ export function ouvrir({ el, titre, couv, cartes, poche, apres }) {
     const g = el('div', null, { className: 'mcfeuille' }), z = L.slice(n * 9, n * 9 + 9);
     for (let i = 0; i < 9; i++) { const q = el('div', null, { className: 'mcpoche' }); if (z[i]) q.append(poche(z[i])); g.append(q); } g.append(el('small', String(n + 1))); return g;
   }
+  // Derrière une page, on voit le vrai dos des cartes, rangées en miroir
+  function dosPage(n) { const g = el('div', null, { className: 'mcfeuille dos' }), z = L.slice(n * 9, n * 9 + 9); for (let i = 0; i < 9; i++) { const q = el('div', null, { className: 'mcpoche' }), j = Math.floor(i / 3) * 3 + 2 - i % 3; const u = z[j] && dos?.(z[j]); if (u) q.append(el('img', null, { src: u, alt: '', className: 'mcverso', referrerPolicy: 'no-referrer' })); g.append(q); } return g; }
   let couvN = null; const couvF = () => { if (couvN) return couvN; const c = couvN = couverture(el, couv()); c.append(el('span', 'Touche ou glisse pour ouvrir', { className: 'mcaide' })); return c; };
   // Feuille i : recto à droite, verso à gauche une fois tournée
-  const recto = i => i === 0 ? couvF() : double ? pageDe(2 * (i - 1)) : pageDe(i - 1), verso = i => i === 0 || !double ? i === 0 ? interieur() : el('div', null, { className: 'mcfeuille dos' }) : 2 * i - 1 < pages() ? pageDe(2 * i - 1) : interieur();
+  const recto = i => i === 0 ? couvF() : double ? pageDe(2 * (i - 1)) : pageDe(i - 1), verso = i => i === 0 || !double ? i === 0 ? interieur() : dosPage(i - 1) : 2 * i - 1 < pages() ? pageDe(2 * i - 1) : interieur();
   const nF = () => 1 + (double ? Math.ceil(pages() / 2) : pages()), max = () => double ? nF() : nF() - 1;
   function poser() {
     const W = scene.clientWidth, H = scene.clientHeight; double = W > 700 && W > H * 1.05; const h = Math.min(H - 16, (W - 28) / (double ? 2 : 1) / .75), w = h * .75;

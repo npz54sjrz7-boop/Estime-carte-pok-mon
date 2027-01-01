@@ -1,6 +1,7 @@
 import { lien, codeNet, codeVu } from './memoire.mjs';
 import { prefait, chercher, cleDe } from './classeurs.mjs';
 import * as SC from './scelles.mjs';
+import * as SCANS from './scans.mjs';
 // Classeurs numériques : les cartes à trouver en gris, celles que tu as en couleur avec leur état et leur prix.
 const EN_LIGNE = 'https://estime-carte-pok-mon.vercel.app', PIKA = 'pikachu', NEUF = 'nouveau';
 let U, box, cat, tri = 'tout', msg = '', cl = PIKA, mode = null, col, cotes, chiffres = new Map(), tete = null;
@@ -149,6 +150,7 @@ const pomperSC = () => SC.pomper(() => box && !box.hidden && !document.hidden, (
 // --- Mémoire commune au Mac et au téléphone ---
 let MEM = null, aRevoir = false; const WEB = !!document.documentElement.dataset.web, INSTALLE = navigator.standalone || matchMedia('(display-mode:standalone)').matches;
 function relier() {
+  SCANS.regler(() => col.s?.code || ''); SCANS.envoyer();
   MEM ??= lien({ tel: WEB, lire: () => col, nettoyer, visible, dire: direPartage, poser(R, s) {
     if (R) { col.e = R.e; col.m = R.m; col.d = R.d; col.p = R.p; col.c = R.c; col.o = R.o; if (R.t) col.t = 1; if (!classeurs().some(c => c.id === cl)) cl = PIKA; }
     col.s = s; U.garder(col); if (R) revoir(); } });
@@ -280,7 +282,7 @@ function nouveauClasseur() {
 async function ouvrirMode() {
   if (mode?.ouvert) return; let m; try { m = await import('./mode.mjs'); } catch { msg = 'Le mode classeur n\'a pas pu se charger. Vérifie ta connexion.'; dessiner(); return; }
   const c = classeurs().find(c => c.id === cl), F = { tout: () => true, manque: c => !etat(c), ai: etat, mieux: basse };
-  mode = m.ouvrir({ el, titre: c.n + (tri === 'tout' ? '' : { manque: ', manquantes', ai: ', mes cartes', mieux: ', à améliorer' }[tri]), couv: () => faceDe(c), cartes: () => cartes().filter(F[tri]), apres: () => { mode = null; pomper(); pomperVentes(); },
+  mode = m.ouvrir({ el, titre: c.n + (tri === 'tout' ? '' : { manque: ', manquantes', ai: ', mes cartes', mieux: ', à améliorer' }[tri]), couv: () => faceDe(c), cartes: () => cartes().filter(F[tri]), apres: () => { mode = null; pomper(); pomperVentes(); }, dos: c => etat(c) ? U.imgLibre(SC.DOS) : '',
     poche(c) { const e = etat(c), b = bt(null, 'clpoche' + (e ? '' : tri === 'manque' ? ' manque vu' : ' manque') + (basse(c) ? ' mieux' : ''), () => fiche(c)), v = visuel(c); const im = v.querySelector('img'); if (im) { im.loading = 'eager'; im.decoding = 'sync'; } if (e) v.append(el('em', e)); b.append(v); b.setAttribute('aria-label', `${c.n}, ${c.s || ''}, ${detail(c)}. ${e ? U.CONDS[e] : 'Manquante'}`); return b; } });
 }
 const deuxFois = (t, sur, f) => bt(t, 'clbas', e => { const b = e.currentTarget; if (b.dataset.sur) return f(); b.dataset.sur = 1; b.textContent = sur; });
@@ -327,7 +329,7 @@ function fiche(c) {
   // Les dernières ventes ne se chargent que si tu les ouvres
   const V = el('details', null, { className: 'clbou' }), z = el('div'); V.append(el('summary', 'Dernières ventes réussies'), z); V.ontoggle = () => { if (!V.open || z.childElementCount) return; z.append(el('p', 'Chargement…', { className: 'mut' }));
     U.ventes({ id: vente(c).i, detail: 1, ...specV(c) }).then(r => z.replaceChildren(...U.venVue(r)), () => { z.replaceChildren(); V.open = false; V.firstChild.textContent = 'Dernières ventes : réessaie dans un moment'; }); };
-  const X = [v, el('p', [c.s, detail(c)].filter(Boolean).join(', '), { className: 'mut' }), ...(c.o ? [el('p', mot(c.o), { className: 'mut' })] : []), el('p', avant ? 'État de ta carte' : 'Tu l\'as ? Choisis son état', { className: 'clq' }), g, ok, ...(avant ? [bt('Je ne l\'ai plus', 'clbas', () => { delete col.e[c.k]; garder(); d.close(); maj(c); })] : []), pv, note, V, ...(c.pc ? [B] : []), L, LG];
+  const X = [v, ...(c.img || c.ref ? [bt('Tourner la carte en 3D', 'clbas', () => SC.enMain(c))] : []), el('p', [c.s, detail(c)].filter(Boolean).join(', '), { className: 'mut' }), ...(c.o ? [el('p', mot(c.o), { className: 'mut' })] : []), el('p', avant ? 'État de ta carte' : 'Tu l\'as ? Choisis son état', { className: 'clq' }), g, ok, ...(avant ? [bt('Je ne l\'ai plus', 'clbas', () => { delete col.e[c.k]; garder(); d.close(); maj(c); })] : []), pv, note, V, ...(c.pc ? [B] : []), L, LG];
   const F = c.id && !c.perso && (cl === PIKA || c.pre) ? cartes().filter(x => x.id === c.id && !x.perso) : [];
   if (F.length > 1) { const s = el('select', null, { id: id + 'v' }); F.forEach(x => s.append(el('option', [mot(x.v) || 'Normale', x.bloc].join(', '), { value: x.k }))); s.value = c.k; s.onchange = () => { const x = F.find(x => x.k === s.value); d.close(); fiche(x); }; X.push(el('label', 'Voir une autre version', { htmlFor: id + 'v' }), s); }
   X.push(el('label', 'Mon prix, en euros', { htmlFor: id }), pi);
@@ -437,7 +439,7 @@ function nettoyer(o) {
   const R = (i) => typeof i === 'string' && /^[\w.-]{1,40}$/.test(i), photo = v => typeof v === 'string' && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(v), num = (v, a, b) => +v >= a && +v <= b ? +v : 0;
   const O = liste(o.o).filter(c => c && typeof c.k === 'string' && /^[gs]\w{1,40}$/.test(c.k)).map(c => { const y = { k: c.k, n: x(c.n) || 'Sans nom' }, g = c.k[0] === 'g'; for (const k of ['s', 'num', 'v']) if (c[k]) y[k] = x(c[k]); if (num(c.a, .01, 1e7)) y.a = U.cents(+c.a); if (photo(c.img)) { y.img = c.img; if (num(c.r, .4, 2)) y.r = +c.r; }
     if (g) { y.so = SC.societe(c.so); y.no = SC.NOTES.includes(c.no) ? c.no : '1'; if (typeof c.ce === 'string' && /^[\w-]{1,16}$/.test(c.ce)) y.ce = c.ce; if (typeof c.ver === 'string' && /^[\w-]{1,40}$/.test(c.ver)) y.ver = c.ver; if (R(c.id)) { y.id = c.id; const im = c.ref?.image; y.ref = { id: c.id, localId: x(c.ref?.localId) }; if (typeof im === 'string' && im.startsWith('https://assets.tcgdex.net/')) y.ref.image = im.slice(0, 200); } }
-    else { y.t = Object.hasOwn(SC.GENRES, c.t) ? c.t : 'autre'; y.q = Math.round(num(c.q, 1, 999)) || 1; y.e = Object.hasOwn(SC.ETATS, c.e) ? c.e : 'neuf'; if (typeof c.nt === 'string' && c.nt.trim()) y.nt = c.nt.slice(0, 160); if (R(c.ref?.id)) { const im = c.ref.image; y.ref = { id: c.ref.id, localId: x(c.ref.localId) }; if (typeof im === 'string' && im.startsWith('https://assets.tcgdex.net/')) y.ref.image = im.slice(0, 200); } if (Number.isInteger(c.i) && Math.abs(c.i) < 1e9 && c.i) y.i = c.i; const b = (Array.isArray(c.b) ? c.b : []).slice(0, 12).filter(a => Array.isArray(a) && typeof a[0] === 'string' && num(a[1], 1, 99)).map(a => [x(a[0]), Math.round(+a[1])]); if (b.length) y.b = b; } return y; });
+    else { y.t = Object.hasOwn(SC.GENRES, c.t) ? c.t : 'autre'; y.q = Math.round(num(c.q, 1, 999)) || 1; y.e = Object.hasOwn(SC.ETATS, c.e) ? c.e : 'neuf'; if (typeof c.nt === 'string' && c.nt.trim()) y.nt = c.nt.slice(0, 160); if (R(c.ref?.id)) { const im = c.ref.image; y.ref = { id: c.ref.id, localId: x(c.ref.localId) }; if (typeof im === 'string' && im.startsWith('https://assets.tcgdex.net/')) y.ref.image = im.slice(0, 200); } if (Number.isInteger(c.i) && Math.abs(c.i) < 1e9 && c.i) y.i = c.i; const b = (Array.isArray(c.b) ? c.b : []).slice(0, 12).filter(a => Array.isArray(a) && typeof a[0] === 'string' && num(a[1], 1, 99)).map(a => [x(a[0]), Math.round(+a[1])]); if (b.length) y.b = b; const df = (Array.isArray(c.df) ? c.df : []).slice(0, 6).filter(a => a && /^[argdhb]$/.test(a.f)).map(a => ({ f: a.f, u: num(a.u, 0, 1), v: num(a.v, 0, 1), t: String(a.t || 'Défaut').slice(0, 60), ...(photo(a.img) ? { img: a.img } : {}) })); if (df.length) y.df = df; } if (y.k[0] === 'g') { const m3 = (Array.isArray(c.m3) ? c.m3 : []).filter(photo).slice(0, 2); if (m3.length) { y.m3 = m3; const hd = (Array.isArray(c.hd) ? c.hd : []).slice(0, 2).map(i => /^[0-9a-f]{32}$/.test(i) ? i : ''); if (hd.some(Boolean)) y.hd = hd; } } return y; });
   return { e, m, d: j, c, p, o: O, ...(o.t ? { t: 1 } : {}) };
 }
 function recevoir(t) {
