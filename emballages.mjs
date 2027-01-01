@@ -3,7 +3,7 @@
 import { image, toile } from './boite.mjs';
 const BASE = 'https://www.pokepedia.fr/images/';
 export const DOS = 'https://www.pokepedia.fr/images/thumb/a/a0/Verso_d%27une_carte_JCC.png/500px-Verso_d%27une_carte_JCC.png'; // le vrai dos d'une carte
-export const adresse = (v, l) => { const f = v[0].slice(v[0].lastIndexOf('/') + 1); return v[1] > l ? `${BASE}thumb/${v[0]}/${l}px-${f}` : BASE + v[0]; };
+export const adresse = (v, l) => { if (v[0][0] === '/') return v[0]; const f = v[0].slice(v[0].lastIndexOf('/') + 1); return v[1] > l ? `${BASE}thumb/${v[0]}/${l}px-${f}` : BASE + v[0]; };
 const gardees = new Map();
 function lire(u) { if (!gardees.has(u)) { gardees.set(u, image(u).catch(e => { gardees.delete(u); throw e; })); if (gardees.size > 60) gardees.delete(gardees.keys().next().value); } return gardees.get(u); }
 const points = (i, l = i.width) => { const h = Math.round(i.height * l / i.width), c = toile(l, h, g => g.drawImage(i, 0, 0, l, h)); return { l, h, d: c.getContext('2d').getImageData(0, 0, l, h).data }; };

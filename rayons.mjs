@@ -13,7 +13,7 @@ function taille(x, v) {
   const T = [...(TAILLES[x.t] || TAILLES.autre)], n = (x.n || '').toLowerCase();
   if (x.t === 'blister' && /blister 1 |1 booster|checklane/.test(n)) { T[0] = 128; T[1] = 232; } else if (x.t === 'blister' && /duopack|2 boosters/.test(n)) T[0] = 172;
   if (x.t === 'coffret' && /premium|upc/.test(n)) { T[0] = 330; T[1] = 250; T[2] = 84; } else if (x.t === 'coffret' && /classeur|poster/.test(n)) { T[0] = 250; T[1] = 320; T[2] = 52; }
-  if (x.t === 'pokebox' && /mini ?tin/.test(n)) { T[0] = 76; T[1] = 104; T[2] = 30; T[3] = 9; } else if (x.t === 'pokebox' && /cube/.test(n)) { T[0] = 110; T[1] = 110; T[2] = 110; }
+  if (x.t === 'pokebox' && /mini[ -]?(tin|bo[iî]te)/.test(n)) { T[0] = 76; T[1] = 104; T[2] = 30; T[3] = 9; } else if (x.t === 'pokebox' && /cube/.test(n)) { T[0] = 110; T[1] = 110; T[2] = 110; }
   if (x.t === 'display' && /18/.test(n)) T[2] = 66;
   if (v) { // le vrai visuel donne les proportions
     const r = v[2], g = x.t === 'coffret' ? /premium|upc/.test(n) ? 325 : /pin/.test(n) ? 235 : 300 : x.t === 'pokebox' ? T[1] : x.t === 'etb' ? 190 : x.t === 'bundle' ? 124 : x.t === 'deck' ? 120 : Math.max(T[0], T[1]); if (x.t !== 'booster') { [T[0], T[1]] = r > 1 ? [g, g / r] : [g * r, g]; if (T[1] > 310) { T[0] *= 310 / T[1]; T[1] = 310; } }
