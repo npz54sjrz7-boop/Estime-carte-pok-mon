@@ -147,40 +147,52 @@ async function preparer(outils) { U = outils; col = lire();
   SC.brancher({ U, el, bt, pl, net, fenetre, deuxFois, visuel, noter, garder, col: () => col, dessiner: () => { const y = scrollY; dessiner(); scrollTo(0, y); }, pomper: pomperSC, dire: t => { msg = t; dessiner(); } }); }
 const pomperSC = () => SC.pomper(() => box && !box.hidden && !document.hidden, () => { if (rub) revoir(); });
 // --- Mémoire commune au Mac et au téléphone ---
-let MEM = null, aRevoir = false; const WEB = !!document.documentElement.dataset.web;
+let MEM = null, aRevoir = false; const WEB = !!document.documentElement.dataset.web, INSTALLE = navigator.standalone || matchMedia('(display-mode:standalone)').matches;
 function relier() {
-  MEM ??= lien({ lire: () => col, nettoyer, visible, dire: direPartage, poser(R, s) {
-    if (R) { col.e = R.e; col.m = R.m; col.d = R.d; col.p = R.p; col.c = R.c; col.o = R.o; if (!classeurs().some(c => c.id === cl)) cl = PIKA; }
+  MEM ??= lien({ tel: WEB, lire: () => col, nettoyer, visible, dire: direPartage, poser(R, s) {
+    if (R) { col.e = R.e; col.m = R.m; col.d = R.d; col.p = R.p; col.c = R.c; col.o = R.o; if (R.t) col.t = 1; if (!classeurs().some(c => c.id === cl)) cl = PIKA; }
     col.s = s; U.garder(col); if (R) revoir(); } });
 }
 // L'écran ne change pas sous une fiche ouverte : il se met à jour à sa fermeture
 function revoir() { if (!box || box.hidden || !tete && !rub) return; if (document.querySelector('dialog.cldlg[open]')) { aRevoir = true; return; } aRevoir = false; const y = scrollY; dessiner(); scrollTo(0, y); }
 const etatPartage = () => MEM.etat === 'erreur' ? MEM.erreur : MEM.etat === 'cours' && !MEM.quand ? 'Mise à jour avec ton autre appareil…' : MEM.quand ? `Collection partagée, à jour à ${new Date(MEM.quand).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}` : 'Collection partagée';
-function direPartage() { document.querySelectorAll('.clpart').forEach(p => { p.textContent = etatPartage(); const e = MEM.etat === 'erreur'; p.classList.toggle('bad', e); if (p.classList.contains('si')) p.hidden = !e; }); }
-function partager() {
+function direPartage() { document.querySelectorAll('.clpart').forEach(p => { p.textContent = etatPartage(); const e = MEM.etat === 'erreur'; p.classList.toggle('bad', e); if (p.classList.contains('si')) p.hidden = !e; }); if (MEM.etat === 'ok' && !WEB && !col.t === !document.querySelector('.clrappel')) revoir(); }
+export const ouvrirPartage = () => { if (!document.querySelector('dialog.cldlg[open]')) partager(); };
+const combien = () => Object.keys(col.e).length + col.o.length;
+function partager(recu = '') {
+  if (typeof recu !== 'string') recu = '';
   const st = el('p', '', { className: 'mut clpart', role: 'status' }), er = el('p', '', { className: 'bad', role: 'alert' }); let d;
   const lancer = async (b, code) => {
     b.disabled = true; er.textContent = ''; const n = b.textContent; b.textContent = 'Un instant…'; col.s = { code }; await MEM.synchro();
     if (MEM.etat === 'erreur') { delete col.s; U.garder(col); er.textContent = MEM.erreur.startsWith('Pas de') ? 'Pas de connexion. Réessaie dans un moment.' : MEM.erreur; b.disabled = false; b.textContent = n; return; }
-    arrete(false); d.close(); if (WEB) { msg = `Relié : ${pl(Object.keys(col.e).length, 'carte')} dans ta collection.`; dessiner(); return; } dessiner(); partager();
+    arrete(false); d.close(); if (WEB) { msg = `Relié : ${pl(combien(), 'objet')} dans ta collection, ici et sur ton Mac.`; dessiner(); if (!INSTALLE && /iPhone|iPad/.test(navigator.userAgent)) aussiIcone(); return; } dessiner(); partager();
   };
   if (col.s?.code) {
     const qr = el('img', null, { alt: 'QR code de liaison', className: 'clqr', hidden: true });
     if (!WEB) fetch('/qr-partage.png', { headers: { 'X-Estimateur': '1' } }).then(r => r.ok ? r.blob() : null).then(b => { if (b) { qr.src = URL.createObjectURL(b); qr.hidden = false; } }).catch(() => {});
     const X = WEB ? [el('p', 'Ce téléphone est relié à ton Mac. Ce que tu changes sur l\'un arrive sur l\'autre.')]
-      : [el('p', 'Sur ton téléphone : ouvre l\'appli, onglet Collection, touche « Relier à mon Mac », puis scanne ce QR code ou tape le code. Une seule fois suffit.'), qr, el('strong', codeVu(col.s.code), { className: 'clcode' }),
+      : [el('p', 'Sur ton téléphone : ouvre l\'appli, onglet Collection, touche « Relier à mon Mac », puis « Scanner le QR code ». Une seule fois suffit.'), qr, el('strong', codeVu(col.s.code), { className: 'clcode' }),
         bt('Copier le code', 'main', async e => { const b = e.currentTarget; try { await navigator.clipboard.writeText(codeVu(col.s.code)); b.textContent = 'Code copié'; } catch { b.textContent = 'Copie impossible : recopie-le'; } }), el('p', 'Garde ce code pour toi : il donne accès à ta collection.', { className: 'mut' })];
     d = fenetre('Collection partagée', ...X, st, bt('Mettre à jour maintenant', '', () => MEM.synchro()), deuxFois('Ne plus partager sur cet appareil', 'Confirmer : ta collection reste ici, sans se mettre à jour', () => { delete col.s; arrete(true); U.garder(col); d.close(); dessiner(); })); direPartage(); return;
   }
   if (!WEB) { const b = bt('Activer le partage', 'main', async () => { let c; b.disabled = true; b.textContent = 'Un instant…'; try { const r = await fetch('/partage'); c = r.ok && (await r.json()).code; } catch {} b.textContent = 'Activer le partage'; if (!c) { b.disabled = false; er.textContent = 'Relance l\'application, puis réessaie.'; return; } lancer(b, c); });
     d = fenetre('Partager avec mon téléphone', el('p', 'Ta collection, tes classeurs, tes prix notés et tes photos ajoutées seront gardés dans une mémoire en ligne privée, protégée par un code. Tes deux appareils s\'y mettent à jour tout seuls.'), er, b); return; }
-  const i = el('input', null, { type: 'text', id: 'clcode', placeholder: 'XXXX-XXXX-XXXX-XXXX', autocomplete: 'off', autocapitalize: 'characters', spellcheck: false, maxLength: 30 }), f = el('form', null, { className: 'clform' }), ok = el('button', 'Relier', { type: 'submit', className: 'main' }), l = el('label', 'Code affiché sur ton Mac'); l.append(i); f.append(l, er, ok);
+  const i = el('input', null, { type: 'text', id: 'clcode', placeholder: 'XXXX-XXXX-XXXX-XXXX', autocomplete: 'off', autocapitalize: 'characters', spellcheck: false, maxLength: 120 }), f = el('form', null, { className: 'clform' }), ok = el('button', 'Relier', { type: 'submit', className: 'main' }), l = el('label', 'Code affiché sur ton Mac'); l.append(i); f.append(l, er, ok);
   f.onsubmit = e => { e.preventDefault(); const c = codeNet(i.value); if (c.length !== 16) { er.textContent = 'Le code a 16 lettres et chiffres.'; i.focus(); return; } lancer(ok, c); };
-  const n = Object.keys(col.e).length; const sc = bt('Scanner le QR code du Mac', 'main', async () => {
+  i.value = recu && codeVu(codeNet(recu)); const col2 = bt('Coller le code copié sur le Mac', '', async () => { er.textContent = ''; let t = ''; try { t = await navigator.clipboard.readText(); } catch {} const c = codeNet(t); if (c.length !== 16) { er.textContent = 'Rien à coller. Sur ton Mac, touche « Copier le code », puis reviens ici.'; return; } i.value = codeVu(c); lancer(ok, c); });
+  col2.style.marginTop = '8px'; const n = combien(); const sc = bt('Scanner le QR code du Mac', 'main', async () => {
     er.textContent = ''; d.close(); let t; try { t = await lireCode(); } catch (x) { t = x.message; } document.body.append(d); d.showModal(); if (t == null) return;
-    const c = codeNet(t); if (c.length !== 16 || !/^[\w -]+$/.test(t)) { er.textContent = /caméra/.test(t) ? t : 'Je n\'ai pas lu le QR code. Réessaie, ou tape le code.'; return; } i.value = codeVu(c); lancer(ok, c);
-  }); ok.className = '';
-  d = fenetre('Relier à mon Mac', el('p', 'Sur ton Mac, ouvre l\'onglet Collection, puis le bouton •••, puis « Collection partagée ». Un QR code et un code s\'affichent.'), ...(n ? [el('p', `${pl(n, 'carte')} déjà sur ce téléphone : elles s'ajoutent à celles du Mac. Si l'état d'une carte est différent, celui du Mac est gardé.`, { className: 'mut' })] : []), sc, f);
+    const c = codeNet(t); if (c.length !== 16) { er.textContent = /caméra/.test(t) ? t : 'Je n\'ai pas lu le QR code. Réessaie, ou tape le code.'; return; } i.value = codeVu(c); lancer(ok, c);
+  }); ok.className = recu ? 'main' : ''; if (recu) sc.className = '';
+  d = fenetre('Relier à mon Mac', el('p', 'Sur ton Mac, ouvre l\'onglet Collection et touche « Relier mon téléphone ». Un QR code et un code s\'affichent.'), ...(n ? [el('p', `${n > 1 ? `Les ${n} cartes et objets` : 'La carte'} de ce téléphone s'ajoute${n > 1 ? 'nt' : ''} à ceux du Mac, rien n'est effacé. Si l'état d'une carte est différent, celui du Mac est gardé.`, { className: 'mut' })] : []), ...(recu ? [f] : [sc, ...(navigator.clipboard?.readText ? [col2] : []), f]));
+}
+// Sur iPhone, Safari et l'icône de l'écran d'accueil ont chacun leur mémoire : il faut relier les deux
+function aussiIcone() { fenetre('Safari est relié', el('p', 'Tu utilises aussi l\'icône de l\'écran d\'accueil ? Elle a sa propre mémoire. Copie le code, ouvre l\'icône, onglet Collection, « Relier à mon Mac », puis « Coller ».'), bt('Copier le code', 'main', async e => { const b = e.currentTarget; try { await navigator.clipboard.writeText(codeVu(col.s.code)); b.textContent = 'Code copié'; } catch { b.textContent = 'Copie impossible : ' + codeVu(col.s.code); } })); }
+// Tant que les deux appareils ne sont pas reliés, on le dit dans toutes les rubriques
+function rappel() {
+  const n = combien(), tel = WEB && !col.s?.code, mac = !WEB && col.s?.code && !col.t && MEM.quand; if (!tel && !mac) { if (!col.s?.code) return []; const p = el('p', etatPartage(), { className: 'mut clpart cletat' }); p.classList.toggle('bad', MEM.etat === 'erreur'); return [p]; }
+  const s = el('section', null, { className: 'clrappel' }); s.append(el('h2', tel ? n ? 'Ces cartes sont seulement sur ce téléphone' : 'Ta collection est sur ton Mac ?' : 'Ton téléphone n\'est pas relié'),
+    el('p', tel ? n ? 'Ton Mac ne les voit pas, et elles seraient perdues si tu effaces l\'appli. Relie les deux une seule fois : tout s\'additionne, rien n\'est effacé.' : 'Relie ce téléphone une seule fois : tes cartes, tes classeurs et tes prix arrivent ici, puis restent à jour des deux côtés.' : 'Les cartes ajoutées sur ton téléphone ne peuvent pas arriver ici. Relie-le une seule fois.'), bt(tel ? 'Relier à mon Mac' : 'Relier mon téléphone', 'main', partager)); return [s];
 }
 // Sur le Mac, le partage s'active tout seul, sauf si tu l'as arrêté
 const ARRET = 'pk-sans-partage', arrete = v => { try { if (v === undefined) return localStorage.getItem(ARRET) === '1'; v ? localStorage.setItem(ARRET, '1') : localStorage.removeItem(ARRET); } catch { return false; } };
@@ -197,6 +209,7 @@ async function lireCode() {
 export async function monter(b, outils) {
   box = b; await preparer(outils); if (!classeurs().some(c => c.id === cl)) cl = PIKA; panne = false; rates = 0; dessiner(); activer().then(() => MEM.synchro());
   const h = /^#col=([\w-]+)$/.exec(location.hash); if (h) { history.replaceState(null, '', location.pathname); recevoir(h[1]); }
+  const z = /^#relier=([\w-]+)$/.exec(location.hash); if (z) { history.replaceState(null, '', location.pathname); if (!col.s?.code && WEB) partager(z[1]); else if (WEB) aussiIcone(); }
 }
 
 // Classeurs, cartes gradées, objets scellés
@@ -213,7 +226,7 @@ function detailTotal() { const { s, L } = ensemble(), t = el('table', null, { cl
 let totV = null; const ecrireTotal = () => { if (totV?.isConnected) totV.textContent = U.eur(ensemble().s); };
 function ligneTotal() { const b = bt('Toute ma collection : ', 'gstot', detailTotal); totV = el('b', U.eur(ensemble().s)); b.append(totV); return b; }
 function dessiner() {
-  if (rub) { tete = null; const m = el('p', msg, { className: 'clmsg', role: 'status' }); m.hidden = !msg; msg = ''; const [t, ...r] = SC.rubrique(rub); box.replaceChildren(onglets(), ligneTotal(), t, m, ...r); pomperSC(); return; }
+  if (rub) { tete = null; const m = el('p', msg, { className: 'clmsg', role: 'status' }); m.hidden = !msg; msg = ''; const [t, ...r] = SC.rubrique(rub); box.replaceChildren(onglets(), ...rappel(), ligneTotal(), t, m, ...r); pomperSC(); return; }
   const lc = leClasseur(), attente = lc?.pk && pre.get(cl)?.pk !== lc.pk; if (attente) { const id = cl; chargerPre().then(() => { if (cl === id) revoir(); }); }
   const T = cartes(), n = T.filter(etat).length, b = T.filter(basse).length, F = { tout: () => true, manque: c => !etat(c), ai: etat, mieux: basse }; chiffres = new Map();
   const t = el('section', null, { className: 'cltete' }), g = el('div', null, { className: 'clchiffre' }), bar = el('div', null, { className: 'clbar' }), i = el('i'); i.style.width = (T.length ? 100 * n / T.length : 0) + '%'; bar.append(i);
@@ -223,16 +236,14 @@ function dessiner() {
   for (const [k, nom] of [['a', 'Ma collection'], ['m', 'Ma mancoliste']]) { const d = el('div'); d.append(el('span', nom), tete[k] = el('strong'), tete[k + 'n'] = el('small')); v.append(d); }
   const h0 = el('div', null, { className: 'clnom' }), plus = bt('•••', 'clplus', options), duo = el('div', null, { className: 'clduo' }); plus.setAttribute('aria-label', 'Options du classeur'); h0.append(el('h2', nomDe(cl)), plus);
   duo.append(bt('Mode classeur', 'main clmode', ouvrirMode), bt('Ajouter', 'clrep', ajouter)); t.append(h0, g, bar, v, tete.i, duo);
-  const pt = bt('', 'clrep clpart si bad', partager); pt.hidden = true; t.append(pt); if (col.s?.code && MEM.etat === 'erreur') { pt.textContent = etatPartage(); pt.hidden = false; } if (!col.s?.code && !(WEB && !n)) t.append(bt(WEB ? 'Relier à mon Mac' : 'Partager avec mon téléphone', 'cllien', partager));
+  const pt = bt('', 'clrep clpart si bad', partager); pt.hidden = true; t.append(pt); if (col.s?.code && MEM.etat === 'erreur') { pt.textContent = etatPartage(); pt.hidden = false; } if (!col.s?.code && !WEB) t.append(bt(WEB ? 'Relier à mon Mac' : 'Partager avec mon téléphone', 'cllien', partager));
   const m = el('p', msg, { className: 'clmsg', role: 'status' }); m.hidden = !msg; msg = '';
-  const P = [onglets(), ...(WEB && !col.s?.code && !Object.keys(col.e).length ? [invite()] : []), ligneTotal(), etagere(), t, m, f], S = sections().map(s => ({ ...s, vis: s.c.filter(F[tri]) })).filter(s => s.vis.length);
+  const P = [onglets(), ...rappel(), ligneTotal(), etagere(), t, m, f], S = sections().map(s => ({ ...s, vis: s.c.filter(F[tri]) })).filter(s => s.vis.length);
   if (S.length > 1) { const a = el('select', null, { className: 'claller' }); a.setAttribute('aria-label', 'Aller à un bloc'); a.append(el('option', cl === PIKA ? 'Aller à un bloc…' : 'Aller à une série…', { value: '' })); S.forEach(s => a.append(el('option', s.t, { value: s.id }))); a.onchange = () => { document.getElementById('cl-' + a.value)?.scrollIntoView({ block: 'start' }); a.value = ''; }; P.push(a); }
   for (const s of S) { const z = el('section', null, { className: 'clbloc', id: 'cl-' + s.id }), h = el('h3'), g2 = el('div', null, { className: 'clgrille' }); h.append(el('span', s.t), el('small', `${s.c.filter(etat).length} sur ${s.c.length}`)); s.vis.forEach(c => g2.append(poche(c))); z.append(h, g2); P.push(z); }
   if (!S.length) P.push(el('p', attente ? 'Je prépare le classeur : je cherche toutes les cartes françaises…' : lc?.pk && pre.get(cl)?.panne ? 'Le catalogue des cartes ne répond pas. Vérifie ta connexion, puis rouvre l\'onglet.' : !T.length ? 'Ce classeur est vide. Touche « Ajouter » : tape son nom ou son numéro, ou scanne-la.' : tri === 'ai' ? 'Tu n\'as encore aucune carte de ce classeur.' : tri === 'mieux' ? 'Aucune carte à améliorer. Ici s\'affichent celles que tu as en dessous de Near Mint.' : 'Ton classeur est complet.', { className: 'clvide' }));
   ven ??= lireVen(); box.replaceChildren(...P); mode?.maj(); chiffrer(); pomper(); pomperVentes(); pomperSC();
 }
-// Téléphone jamais relié et sans carte : on le dit tout de suite
-function invite() { const s = el('section'); s.append(el('h2', 'Ta collection est sur ton Mac ?'), el('p', 'Relie ce téléphone une seule fois : tes cartes, tes classeurs et tes prix arrivent ici, puis restent à jour des deux côtés.', { className: 'mut', style: 'margin:6px 0 14px' }), bt('Relier à mon Mac', 'main', partager)); return s; }
 // L'étagère : une petite couverture par classeur, et « + » pour en créer un
 let couvrir = null;
 const faceDe = c => ({ nom: c.n, pk: c.id === PIKA ? 'Pikachu' : c.pk });
@@ -427,7 +438,7 @@ function nettoyer(o) {
   const O = liste(o.o).filter(c => c && typeof c.k === 'string' && /^[gs]\w{1,40}$/.test(c.k)).map(c => { const y = { k: c.k, n: x(c.n) || 'Sans nom' }, g = c.k[0] === 'g'; for (const k of ['s', 'num', 'v']) if (c[k]) y[k] = x(c[k]); if (num(c.a, .01, 1e7)) y.a = U.cents(+c.a); if (photo(c.img)) { y.img = c.img; if (num(c.r, .4, 2)) y.r = +c.r; }
     if (g) { y.so = SC.societe(c.so); y.no = SC.NOTES.includes(c.no) ? c.no : '1'; if (typeof c.ce === 'string' && /^[\w-]{1,16}$/.test(c.ce)) y.ce = c.ce; if (typeof c.ver === 'string' && /^[\w-]{1,40}$/.test(c.ver)) y.ver = c.ver; if (R(c.id)) { y.id = c.id; const im = c.ref?.image; y.ref = { id: c.id, localId: x(c.ref?.localId) }; if (typeof im === 'string' && im.startsWith('https://assets.tcgdex.net/')) y.ref.image = im.slice(0, 200); } }
     else { y.t = Object.hasOwn(SC.GENRES, c.t) ? c.t : 'autre'; y.q = Math.round(num(c.q, 1, 999)) || 1; y.e = Object.hasOwn(SC.ETATS, c.e) ? c.e : 'neuf'; if (typeof c.nt === 'string' && c.nt.trim()) y.nt = c.nt.slice(0, 160); if (R(c.ref?.id)) { const im = c.ref.image; y.ref = { id: c.ref.id, localId: x(c.ref.localId) }; if (typeof im === 'string' && im.startsWith('https://assets.tcgdex.net/')) y.ref.image = im.slice(0, 200); } if (Number.isInteger(c.i) && Math.abs(c.i) < 1e9 && c.i) y.i = c.i; } return y; });
-  return { e, m, d: j, c, p, o: O };
+  return { e, m, d: j, c, p, o: O, ...(o.t ? { t: 1 } : {}) };
 }
 function recevoir(t) {
   let r; try { r = decoder(t); } catch { fenetre('Lien illisible', el('p', 'Le lien est incomplet. Recopie-le en entier depuis l\'autre appareil.')); return; }

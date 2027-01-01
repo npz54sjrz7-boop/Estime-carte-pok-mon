@@ -12,6 +12,7 @@ export function aplat(c) {
   for (const k in c.m) o['m:' + k] = c.m[k] + '|' + (c.d?.[k] || ''); // le prix et le jour où il a été noté vont ensemble
   for (const x of c.c) o['c:' + x.id] = x.pk || x.h?.length ? JSON.stringify([x.n, x.pk || '', x.h || []]) : x.n;
   for (const x of c.p) o['p:' + x.k] = JSON.stringify(ligne(x));
+  if (c.t) o['t:tel'] = 1; // un téléphone est déjà relié
   for (const x of c.o || []) o['o:' + x.k] = JSON.stringify(ligne(x)); // cartes gradées et objets scellés
   return o;
 }
@@ -30,6 +31,7 @@ export function reunir(base, moi, eux, A = aplat(moi), B = aplat(eux)) {
   const R = { e: {}, m: {}, d: {}, p: [], c: [], o: [] }, U = [...new Set([...Object.keys(B), ...Object.keys(A)])];
   for (const k of U) {
     const t = k[0], i = k.slice(2), s = pris(k);
+    if (t === 't') { R.t = 1; continue; }
     if (t === 'e' || t === 'm') { if (s[t][i] !== undefined) R[t][i] = s[t][i]; if (t === 'm' && s.d?.[i]) R.d[i] = s.d[i]; }
     else { const x = (s[t] || []).find(x => (t === 'c' ? x.id : x.k) === i); if (x) R[t].push(x); }
   }
@@ -39,7 +41,8 @@ export function reunir(base, moi, eux, A = aplat(moi), B = aplat(eux)) {
 }
 
 const MOTS = { code: 'Ce code n\'est pas le bon.', memoire: 'La mémoire commune n\'est pas encore ouverte.', taille: 'Trop de photos ajoutées pour la mémoire commune.' };
-export const codeNet = t => String(t || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+// Accepte le code seul ou le lien complet du QR code
+export const codeNet = t => String(t || '').replace(/^.*#relier=/s, '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 export const codeVu = t => t.replace(/(.{4})(?=.)/g, '$1-');
 
 // o.lire() : collection de cet appareil, o.poser(R, s) : l'enregistre, o.nettoyer(x) : vérifie ce qui arrive, o.dire() : état à afficher
@@ -54,7 +57,7 @@ export function lien(o) {
     if (!r.ok) throw Error(MOTS[r.status === 413 ? 'taille' : j.erreur] || 'La mémoire commune ne répond pas. Nouvel essai automatique.');
     return j;
   }
-  const propre = c => o.nettoyer({ e: c.e, m: c.m, d: c.d, p: c.p, c: c.c, o: c.o });
+  const propre = c => o.nettoyer({ e: c.e, m: c.m, d: c.d, p: c.p, c: c.c, o: c.o, t: c.t || o.tel });
   async function tour(lecture) {
     for (let n = 0; n < 5; n++) {
       const s = o.lire().s; if (!s?.code) return;

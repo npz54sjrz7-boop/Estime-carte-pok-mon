@@ -13,6 +13,36 @@
   },
   "rewrites": [
     {
+      "source": "/memoire",
+      "has": [
+        {
+          "type": "host",
+          "value": "estime-carte-pok-mon-6jsr.vercel.app"
+        }
+      ],
+      "destination": "https://estime-carte-pok-mon.vercel.app/memoire"
+    },
+    {
+      "source": "/ventes",
+      "has": [
+        {
+          "type": "host",
+          "value": "estime-carte-pok-mon-6jsr.vercel.app"
+        }
+      ],
+      "destination": "https://estime-carte-pok-mon.vercel.app/ventes"
+    },
+    {
+      "source": "/scelles",
+      "has": [
+        {
+          "type": "host",
+          "value": "estime-carte-pok-mon-6jsr.vercel.app"
+        }
+      ],
+      "destination": "https://estime-carte-pok-mon.vercel.app/scelles"
+    },
+    {
       "source": "/cote",
       "destination": "/api/cotes"
     },
